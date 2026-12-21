@@ -10,7 +10,7 @@ import { formatCount } from "@/lib/format/number";
 import type { Flash } from "@/lib/navigation/flash";
 import { buildAdminReviewQueueHref } from "@/lib/navigation/review-routes";
 import { buildAdminReportsHref } from "@/lib/navigation/report-routes";
-import { SLACK_TRANSLATION_NOTE, type AttentionCounts } from "@/lib/workspace/attention";
+import { ALERT_TRANSLATION_NOTE, type AttentionCounts } from "@/lib/workspace/attention";
 import type { AdminOverview } from "@/features/overview/loader";
 
 // recharts loads in its own chunk, only when the chart renders (it still
@@ -89,7 +89,7 @@ export function AttentionOverview({
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Attention</h1>
           <p className="text-sm text-muted-foreground">
-            What needs a decision now, from the same filters Slack uses.
+            What needs a decision now, from the same filters the Discord alerts use.
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -129,7 +129,7 @@ export function AttentionOverview({
             label="Translation pending"
             value={counts.translationPending}
             href={buildAdminReviewQueueHref({ status: "translation" })}
-            hint={SLACK_TRANSLATION_NOTE}
+            hint={ALERT_TRANSLATION_NOTE}
           >
             {counts.translationEnqueueFailed > 0 ? (
               <p className="text-destructive">

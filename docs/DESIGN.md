@@ -56,7 +56,7 @@ Component use:
 
 - `/login`: admin sign-in (email and password; backend RBAC decides access).
 - `/`: **Attention** overview — "Needs action" tiles (pending reviews,
-  translation pending with the Slack note, open reports with Pending/Reviewed
+  translation pending with the alert note, open reports with Pending/Reviewed
   sub-links), an "as of" time, an "All clear" state when nothing is waiting,
   then health (approved/rejected totals, approval rate, report breakdown) and
   six weeks of intake. Legacy `/?tab=…` links redirect to the pages below.
@@ -131,7 +131,7 @@ Component use:
   badges and the overview on every page: pending reviews, translation pending,
   translation failed, and open reports. Every number links to the
   filtered queue whose total it is. Translation pending is the API's
-  `localizationPending` total — a superset of the Slack alert, which counts
+  `localizationPending` total — a superset of the operator alert, which counts
   only translations pending for more than six hours — and the tile and tab say
   so in one line (ADR 0010).
 - **Call budget.** Every page adds its own calls to the 4 attention calls:
@@ -154,7 +154,7 @@ Component use:
 - **Translation box** (only while a translation is pending or has failed):
   "Pending since …", Retry translation, and — unless the journey is rejected —
   Approve without translation, which publishes the original text to every
-  language and posts a Slack audit message.
+  language and posts an audit message to Discord.
 - **Confirmation policy.** Ban, Unban, Sign out, Approve without translation, comment
   delete, and article delete go through `ConfirmActionForm`; the dialog names the account or
   article and states the consequence. Everything else submits directly.
