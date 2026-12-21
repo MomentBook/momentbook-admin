@@ -5,19 +5,19 @@ import { listPublishedJourneys } from "@/lib/api/journeys";
 import { getAdminReportStats } from "@/lib/api/reports";
 import type { AdminReportStatsDataDto } from "@/lib/api/types";
 
-/** Why the translation count can be higher than the Slack alert's: the list
+/** Why the translation count can be higher than the operator alert's: the list
  * cannot tell how long a translation has been pending. */
-export const SLACK_TRANSLATION_NOTE =
-  "Slack alerts on translations pending for more than 6 hours.";
+export const ALERT_TRANSLATION_NOTE =
+  "Discord alerts on translations pending for more than 6 hours.";
 
 /**
- * What needs the admin's attention, from the same backend filters the Slack
- * alerts use. Each journey number is the API `total` of a `limit=1` list, so
+ * What needs the admin's attention, from the same backend filters the
+ * operator alerts use. Each journey number is the API `total` of a `limit=1` list, so
  * the cost stays constant as data grows.
  */
 export type AttentionCounts = {
   pendingReviews: number;
-  /** `localizationPending=true`, any review status. A superset of the Slack
+  /** `localizationPending=true`, any review status. A superset of the
    * stale-translation alert, which only counts ones untouched for 6 hours. */
   translationPending: number;
   translationEnqueueFailed: number;
