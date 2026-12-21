@@ -6,8 +6,8 @@ work. Port 3200. Deployed on Vercel Hobby.
 ## Tech
 
 Next.js (App Router), React, TypeScript, Tailwind and vitest (node env).
-Versions are in `package.json`; why each library is here is in ADR 0015.
-What `package.json` does not say:
+Versions are in `package.json` and `yarn.lock`; why the libraries the
+rebuild adopted are here is in ADR 0015. What those do not say:
 
 - UI is shadcn/ui `new-york` (v4 registry) in `src/components/ui`, on
   `radix-ui`, with `lucide-react` icons and the shadcn `chart` on `recharts`.
