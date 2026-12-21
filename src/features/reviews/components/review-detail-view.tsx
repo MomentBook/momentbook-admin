@@ -110,7 +110,7 @@ function TranslationBox({ journey, returnTo }: { journey: AdminReviewJourney; re
             }}
             triggerLabel="Approve without translation"
             title="Approve without translation?"
-            description="Publishes the original text to every language now and posts an audit message to Slack."
+            description="Publishes the original text to every language now and posts an audit message to Discord."
             confirmLabel="Approve without translation"
           />
         ) : null}

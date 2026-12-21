@@ -18,7 +18,7 @@ import {
   REVIEW_QUEUE_TABS,
   type ReviewQueueTab,
 } from "@/lib/navigation/review-routes";
-import { SLACK_TRANSLATION_NOTE } from "@/lib/workspace/attention";
+import { ALERT_TRANSLATION_NOTE } from "@/lib/workspace/attention";
 import type { AdminReviewBanner } from "@/features/reviews/flash";
 import type { ReviewQueuePage } from "@/features/reviews/queue-loader";
 import { ReviewBanner } from "./review-flash-banner";
@@ -131,7 +131,7 @@ export function ReviewQueueView({
       {queue.tab === "translation" ? (
         <p className="text-xs text-muted-foreground">
           Every journey whose translation has not landed, in any review status.{" "}
-          {SLACK_TRANSLATION_NOTE}
+          {ALERT_TRANSLATION_NOTE}
         </p>
       ) : null}
 

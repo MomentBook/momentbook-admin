@@ -10,6 +10,9 @@
 > `src/` (paths below updated) and the paged lists render through TanStack
 > Table; the call budget is unchanged.
 
+> 2026-12-21: the alerts this ADR calls Slack's go to Discord (momentbook-api
+> ADR-0118); `SLACK_TRANSLATION_NOTE` became `ALERT_TRANSLATION_NOTE`.
+
 Active. Date: 2026-10-22. Amends [0005](0005-moderation-workspace-and-review-evidence.md)
 (review data loading) and [0009](0009-reports-moderation-and-user-sanction.md)
 (sidebar and overview placement).
@@ -63,7 +66,7 @@ Active. Date: 2026-10-22. Amends [0005](0005-moderation-workspace-and-review-evi
    superset of the Slack alert's count: the alert only counts translations
    untouched for more than six hours, and translations normally land in
    minutes. The overview tile and the queue tab state this in one line
-   (`SLACK_TRANSLATION_NOTE`), and the review detail shows "Pending since
+   (`ALERT_TRANSLATION_NOTE`), and the review detail shows "Pending since
    <updatedAt>".
 
 ### Backend call budget per page render
