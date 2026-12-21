@@ -5,21 +5,14 @@ work. Port 3200. Deployed on Vercel Hobby.
 
 ## Tech
 
-| Area | Version |
-|---|---|
-| next / eslint-config-next | 16.3.8 |
-| react / react-dom | 19.2.x (`~19.2.9`) |
-| typescript | 5.9.3 |
-| tailwindcss / @tailwindcss/postcss | 4.3.3 |
-| UI | shadcn/ui `new-york` (v4 registry) in `src/components/ui`, `radix-ui ~1.6.7`, `tw-animate-css ~1.4.0`, `lucide-react` 1.8.0 |
-| API | `openapi-fetch` 0.17.0 on types from `openapi-typescript` 7.13.0 |
-| Validation, env | `zod` 4.6.7, `@t3-oss/env-nextjs` 0.13.11 |
-| URL state | `nuqs` 2.10.2 (`nuqs/server` loaders and serializers only) |
-| Tables, charts | `@tanstack/react-table` 9.3.1; shadcn `chart` on `recharts` 3.8.0 |
-| Forms | `react-hook-form` 7.84.0, `@hookform/resolvers` 7.0.3 |
-| Article preview, photos | `react-markdown` 10.1.0; `yet-another-react-lightbox` 3.33.0 |
-| Layer lint | `eslint-plugin-boundaries` 7.4.2 |
-| vitest | 4.1.x (node env) |
+Next.js (App Router), React, TypeScript, Tailwind and vitest (node env).
+Versions are in `package.json`; why each library is here is in ADR 0015.
+What `package.json` does not say:
+
+- UI is shadcn/ui `new-york` (v4 registry) in `src/components/ui`, on
+  `radix-ui`, with `lucide-react` icons and the shadcn `chart` on `recharts`.
+- API calls go through `openapi-fetch` on types from `openapi-typescript`.
+- URL state is `nuqs`, through its `nuqs/server` loaders and serializers only.
 
 New dependencies are pinned exactly, and a release younger than seven days is
 not taken (ADR 0015). Auth: Nest API role/RBAC-backed, encrypted
