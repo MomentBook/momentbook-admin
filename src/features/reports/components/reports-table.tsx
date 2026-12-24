@@ -13,7 +13,9 @@ import {
   getReportReasonLabel,
   getReportStatusLabel,
   getReportTargetTypeLabel,
+  isVisitorReport,
   REPORT_STATUS_TONES,
+  VISITOR_REPORTER_LABEL,
 } from "@/entities/report/model";
 
 /** A report row with its detail link, built on the server. */
@@ -68,11 +70,14 @@ const columns = column.columns([
   }),
   column.accessor("reporterId", {
     header: "Reporter",
-    cell: ({ row }) => (
-      <span className="block max-w-[120px] truncate font-mono text-xs">
-        {row.original.reporter?.name || row.original.reporter?.email || row.original.reporterId}
-      </span>
-    ),
+    cell: ({ row }) =>
+      isVisitorReport(row.original) ? (
+        <span className="text-xs text-muted-foreground">{VISITOR_REPORTER_LABEL}</span>
+      ) : (
+        <span className="block max-w-[120px] truncate font-mono text-xs">
+          {row.original.reporter?.name || row.original.reporter?.email || row.original.reporterId}
+        </span>
+      ),
   }),
   column.accessor("createdAt", {
     header: "Created",

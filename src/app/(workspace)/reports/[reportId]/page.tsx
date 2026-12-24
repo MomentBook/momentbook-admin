@@ -7,6 +7,7 @@ import {
   loadReportDetailParams,
 } from "@/lib/navigation/report-routes";
 import { loadReportHistoryOrNull } from "@/entities/report/history";
+import { isVisitorReport } from "@/entities/report/model";
 import { ReportDetailView } from "@/features/reports/components/report-detail-view";
 import { resolveReportBanner } from "@/features/reports/flash";
 import { loadAdminReportDetail } from "@/features/reports/loader";
@@ -43,7 +44,10 @@ export default async function ReportDetailPage({
           targetType: report.targetType,
           targetId: report.targetId,
         }),
-        loadReportHistoryOrNull({ accessToken, reporterId: report.reporterId }),
+        // The visitors' reports share one reporter id but not one reporter.
+        isVisitorReport(report)
+          ? null
+          : loadReportHistoryOrNull({ accessToken, reporterId: report.reporterId }),
       ]);
 
       return { report, targetHistory, reporterHistory };
