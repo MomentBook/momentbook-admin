@@ -29,7 +29,8 @@ Active. Date: 2026-12-25. Amends
    lets a script in from any host, so this keeps Cloudflare's script out even
    if Cloudflare copies the nonce onto it.
 3. **Images** load only from `IMAGE_ORIGINS`
-   (`src/lib/security/image-origins.ts`): our CDNs and
+   (`src/lib/security/image-origins.ts`): our CDNs, under their old CloudFront
+   addresses too, and
    `upload.wikimedia.org`, the host of every image in the 270 published guides
    on 2026-12-25; plus `NEXT_PUBLIC_PUBLIC_IMAGE_ORIGIN`. The article preview
    shows a link in place of an image from another host. Such an article can
@@ -56,8 +57,12 @@ Active. Date: 2026-12-25. Amends
 
 ## Consequences
 
-- A page must render per request to carry the nonce. All did but the 404 page,
-  which was static and now renders on demand.
+- A page must render per request to carry the nonce. All of ours did but the
+  404 page, which was static and now renders on demand. Next.js's own
+  `/_global-error` stays static, so its inline scripts are blocked; its text
+  and its reload form need none.
+- An inline script that Cloudflare adds with the nonce copied onto it (its
+  JavaScript Detections, not its analytics) would pass both policies.
 - Every request but static files runs the proxy.
 - A new image host is added to `IMAGE_ORIGINS`; a new external script needs a
   change to both policies.

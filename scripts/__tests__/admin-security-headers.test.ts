@@ -65,6 +65,8 @@ describe("content security policy", () => {
       "data:",
       "https://cdn.momentbook.app",
       "https://cdn-dev.momentbook.app",
+      "https://d1mnbpnyxoksha.cloudfront.net",
+      "https://d17831w57uibmm.cloudfront.net",
       "https://upload.wikimedia.org",
       "https://images.test",
     ]);
