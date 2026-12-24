@@ -68,7 +68,10 @@ Component use:
   journey and on the author, "Ban author").
 - `/reports` and `/reports/[reportId]`: report queue with status, target-type,
   reason, target and reporter filters; report detail with resolution status,
-  account sanction, and report history for the target and the reporter.
+  account sanction, and report history for the target and the reporter. A
+  report sent from a journey's web page without signing in reads "Not signed
+  in" where the reporter would be: no account link, status or history, and a
+  link to all such reports; the decision and the note work as for any report.
 - `/users` and `/users/[userId]`: account directory (search, status and role
   filters) and account detail: profile, both emails, sign-in methods,
   sessions and devices, moderation history, public journeys, comments, reports

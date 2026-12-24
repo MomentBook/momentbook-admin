@@ -13,6 +13,21 @@ import { parseUuidFilter } from "@/lib/navigation/params";
  * taking the page down). */
 export type ReportHistory = { items: AdminReportItemDto[]; total: number } | null;
 
+/** `reporterId` of a report sent from the journey's web page without signing
+ * in (the API's `source: VISITOR`): the nil UUID, which no account has. As
+ * the list's reporter filter it gives those reports. */
+export const VISITOR_REPORTER_ID = "00000000-0000-0000-0000-000000000000";
+
+/** What stands where a member's name would. */
+export const VISITOR_REPORTER_LABEL = "Not signed in";
+
+/** Whether nobody signed in to send the report, so there is no account to
+ * open or act on. A member's report whose account is gone also has no
+ * `reporter`, but is still one member's. */
+export function isVisitorReport(report: AdminReportItemDto): boolean {
+  return report.reporterId === VISITOR_REPORTER_ID;
+}
+
 const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
   PENDING: "Pending",
   REVIEWED: "Reviewed",
