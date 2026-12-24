@@ -20,7 +20,9 @@ const skipValidation = parseBooleanEnv(process.env.SKIP_ENV_VALIDATION);
 
 export const env = createEnv({
   server: {
-    ADMIN_SESSION_SECRET: z.string().trim().min(1),
+    // It is hashed into the cookie's key, so its length is all that keeps a
+    // stolen cookie from being guessed open.
+    ADMIN_SESSION_SECRET: z.string().trim().min(32, "must be at least 32 characters"),
   },
   client: {
     NEXT_PUBLIC_ADMIN_SITE_URL: z.string().optional(),

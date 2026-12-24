@@ -45,8 +45,10 @@ chrome, marketing, recap, archive, and community UX remain outside this app.
   OS; ADR 0015). Do not import public `RootDocument`, public navigation,
   analytics, language sync, toaster/chrome, or marketing shell.
 - `next.config.ts` imports `src/lib/env.ts`, so `yarn build` validates the
-  environment, HTTPS production origins included (ADR 0015), and sets CSP and
-  `poweredByHeader: false`.
+  environment, HTTPS production origins included (ADR 0015), and sets
+  `poweredByHeader: false` and the headers that never change. The content
+  security policy carries a nonce per request and comes from `src/proxy.ts`
+  (ADR 0016).
 - `vercel.json` adds deployment security headers.
 - `resolveSiteUrl()` (`src/lib/navigation/site-url.ts`) uses
   `NEXT_PUBLIC_ADMIN_SITE_URL`, allows localhost only in

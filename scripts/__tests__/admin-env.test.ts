@@ -9,7 +9,7 @@ function stubValidProductionEnv() {
   vi.stubEnv("NEXT_PUBLIC_ADMIN_SITE_URL", "https://admin.momentbook.app");
   vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.momentbook.app");
   vi.stubEnv("NEXT_PUBLIC_PUBLIC_IMAGE_ORIGIN", "https://cdn.momentbook.app");
-  vi.stubEnv("ADMIN_SESSION_SECRET", "test-session-secret");
+  vi.stubEnv("ADMIN_SESSION_SECRET", "test-session-secret-of-32-characters");
 }
 
 afterEach(() => {
@@ -54,6 +54,20 @@ describe("admin env", () => {
     await expect(import("@/lib/env")).rejects.toThrow(/environment variables/i);
   });
 
+  it("rejects a session secret shorter than 32 characters without printing it", async () => {
+    stubValidProductionEnv();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const short = "s".repeat(31);
+    vi.stubEnv("ADMIN_SESSION_SECRET", short);
+
+    await expect(import("@/lib/env")).rejects.toThrow(/environment variables/i);
+
+    const output = JSON.stringify(logged.mock.calls);
+    logged.mockRestore();
+    expect(output).toContain("at least 32 characters");
+    expect(output).not.toContain(short);
+  });
+
   it("skips validation when SKIP_ENV_VALIDATION is true", async () => {
     stubValidProductionEnv();
     vi.stubEnv("SKIP_ENV_VALIDATION", "true");
@@ -75,7 +89,7 @@ describe("admin env", () => {
       ADMIN_SITE_URL: "https://admin.momentbook.app",
       API_BASE_URL: "https://api.momentbook.app",
       PUBLIC_IMAGE_ORIGIN: "https://cdn.momentbook.app",
-      ADMIN_SESSION_SECRET: "test-session-secret",
+      ADMIN_SESSION_SECRET: "test-session-secret-of-32-characters",
     });
   });
 });

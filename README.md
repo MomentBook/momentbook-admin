@@ -56,7 +56,7 @@ Set **all** variables from `.env.example` in Vercel Project Settings > Environme
 | `NEXT_PUBLIC_PUBLIC_IMAGE_ORIGIN` | CloudFront CDN origin |
 | `NEXT_PUBLIC_APP_ENV` | Set to `production` |
 | `NEXT_PUBLIC_APP_IS_LOCAL` | Set to `false` (disables localhost fallbacks, enforces HTTPS) |
-| `ADMIN_SESSION_SECRET` | Random 64-char hex string (secret); `yarn build` fails without it |
+| `ADMIN_SESSION_SECRET` | Random 64-char hex string (secret); `yarn build` fails without it or when it is shorter than 32 characters |
 
 ### Post-Deployment Checklist
 
