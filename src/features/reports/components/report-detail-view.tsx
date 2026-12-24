@@ -47,7 +47,7 @@ function ReportSummaryCard({ report }: { report: AdminReportDetailDataDto }) {
             Reporter&apos;s explanation
           </span>
           {/* Anyone's words: rendered as text, never as a link or HTML. */}
-          <p className="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm">
+          <p className="mt-1.5 whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-3 text-sm">
             {report.description || "No additional description provided by the reporter."}
           </p>
         </div>
