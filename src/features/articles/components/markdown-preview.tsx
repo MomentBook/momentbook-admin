@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- user-authored markdown images are arbitrary remote URLs without stable image optimization contracts */
 
 import Markdown, { type Components } from "react-markdown";
+import { isAllowedImageUrl } from "@/lib/security/image-origins";
 
 // The editor's preview of an article body. It renders only what the public
 // site renders (momentbook-web `lib/guides/markdown.ts`): headings,
@@ -14,6 +15,23 @@ const HEADING = "mb-3 font-[family-name:var(--font-display)] text-foreground lea
 
 function httpOnly(url: string): string | null {
   return /^https?:\/\//i.test(url) ? url : null;
+}
+
+/** The image, or a link to it when the admin's content security policy would
+ * leave an empty frame. The public site shows images from any https host. */
+function PreviewImage({ src, alt }: { src: string | undefined; alt: string }) {
+  if (src && URL.canParse(src) && !isAllowedImageUrl(src)) {
+    return (
+      <p className="rounded-2xl bg-muted p-4 text-sm text-muted-foreground">
+        This preview does not load images from {new URL(src).host}.{" "}
+        <a href={src} target="_blank" rel="noreferrer" className="underline">
+          Open image
+        </a>
+      </p>
+    );
+  }
+
+  return <img src={src} alt={alt} className="h-auto w-full rounded-2xl object-cover" loading="lazy" />;
 }
 
 const COMPONENTS: Components = {
@@ -42,7 +60,7 @@ const COMPONENTS: Components = {
   ),
   img: ({ src, alt }) => (
     <figure className="mb-4 grid gap-2">
-      <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} className="h-auto w-full rounded-2xl object-cover" loading="lazy" />
+      <PreviewImage src={typeof src === "string" ? src : undefined} alt={alt ?? ""} />
       <figcaption className="text-xs text-muted-foreground">{alt}</figcaption>
     </figure>
   ),

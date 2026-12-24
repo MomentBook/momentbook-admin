@@ -144,9 +144,16 @@ export async function refreshAdminSession(
   return nextSession;
 }
 
+/** Clears the cookie the request brought. A request without one gets no answer
+ * that touches it: a link on another site arrives without the cookie
+ * (`SameSite=Strict`), and clearing there would sign the admin out. */
 export async function clearAdminSession(
   cookieStore: AdminCookieStore,
 ): Promise<void> {
+  if (!cookieStore.get(ADMIN_SESSION_COOKIE_NAME)) {
+    return;
+  }
+
   cookieStore.set(ADMIN_SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     secure: isSessionCookieSecure(),
