@@ -21,7 +21,11 @@ import {
   buildAdminReportsHref,
   type AdminReportsHrefOptions,
 } from "@/lib/navigation/report-routes";
-import { getReportReasonLabel } from "@/entities/report/model";
+import {
+  getReportReasonLabel,
+  VISITOR_REPORTER_ID,
+  VISITOR_REPORTER_LABEL,
+} from "@/entities/report/model";
 import type { ReportsList } from "@/features/reports/loader";
 import { ReportStats } from "./report-stats";
 import { ReportsTable, type ReportRow } from "./reports-table";
@@ -58,7 +62,12 @@ export function ReportsListView({
       ? { label: "Target", value: filters.targetId, clearHref: hrefWith({ targetId: null }) }
       : null,
     filters.reporterId
-      ? { label: "Reporter", value: filters.reporterId, clearHref: hrefWith({ reporterId: null }) }
+      ? {
+          label: "Reporter",
+          value:
+            filters.reporterId === VISITOR_REPORTER_ID ? VISITOR_REPORTER_LABEL : filters.reporterId,
+          clearHref: hrefWith({ reporterId: null }),
+        }
       : null,
   ].filter((chip) => chip !== null);
   const statusTabs: Array<{ value: ReportStatus | undefined; label: string; count: number }> = [

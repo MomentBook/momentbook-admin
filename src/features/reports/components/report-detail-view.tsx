@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
-import { DateValue, Field } from "@/components/detail-parts";
+import { DateValue, Field, SectionNote } from "@/components/detail-parts";
 import { FlashBanner } from "@/components/flash-banner";
 import { StatusBadge } from "@/components/status-badge";
 import { Time } from "@/components/time";
@@ -20,8 +20,11 @@ import {
   getReportReasonLabel,
   getReportStatusLabel,
   getReportTargetTypeLabel,
+  isVisitorReport,
   REPORT_STATUS_TONES,
   type ReportHistory,
+  VISITOR_REPORTER_ID,
+  VISITOR_REPORTER_LABEL,
 } from "@/entities/report/model";
 import { UserStatusForm } from "@/entities/user/components/user-status-form";
 import { ReportStatusForm } from "./report-status-form";
@@ -34,7 +37,8 @@ function ReportSummaryCard({ report }: { report: AdminReportDetailDataDto }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Report content and context</CardTitle>
         <CardDescription>
-          Filed by reporter on <Time value={report.createdAt} />
+          {isVisitorReport(report) ? "Sent without signing in on" : "Filed by reporter on"}{" "}
+          <Time value={report.createdAt} />
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -42,7 +46,8 @@ function ReportSummaryCard({ report }: { report: AdminReportDetailDataDto }) {
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Reporter&apos;s explanation
           </span>
-          <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">
+          {/* Anyone's words: rendered as text, never as a link or HTML. */}
+          <p className="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm">
             {report.description || "No additional description provided by the reporter."}
           </p>
         </div>
@@ -196,6 +201,30 @@ function ReporterCard({ report }: { report: AdminReportDetailDataDto }) {
   );
 }
 
+/** Stands in for `ReporterCard` when there is no account to open or act on. */
+function VisitorReporterCard() {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Reporter</CardTitle>
+        <CardDescription>{VISITOR_REPORTER_LABEL}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <SectionNote>
+          Sent from the journey&apos;s web page, with no account behind it. It never hides the
+          journey by itself: to take the journey down, reject its review.
+        </SectionNote>
+        <Link
+          href={buildAdminReportsHref({ reporterId: VISITOR_REPORTER_ID })}
+          className="text-xs text-primary hover:underline"
+        >
+          View all reports sent without signing in
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** One report: what was reported and by whom on the left, the decision and
  * the related reports on the right. */
 export function ReportDetailView({
@@ -209,8 +238,11 @@ export function ReportDetailView({
   report: AdminReportDetailDataDto;
   returnTo: string;
   targetHistory: ReportHistory;
+  /** Not read for a visitor's report, which has no one reporter. */
   reporterHistory: ReportHistory;
 }) {
+  const fromVisitor = isVisitorReport(report);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -255,15 +287,17 @@ export function ReportDetailView({
                   targetId: report.targetId,
                 })}
               />
-              <ReportHistoryList
-                title="Other reports by this reporter"
-                history={reporterHistory}
-                excludeReportId={report.id}
-                viewAllHref={buildAdminReportsHref({ reporterId: report.reporterId })}
-              />
+              {fromVisitor ? null : (
+                <ReportHistoryList
+                  title="Other reports by this reporter"
+                  history={reporterHistory}
+                  excludeReportId={report.id}
+                  viewAllHref={buildAdminReportsHref({ reporterId: report.reporterId })}
+                />
+              )}
             </CardContent>
           </Card>
-          <ReporterCard report={report} />
+          {fromVisitor ? <VisitorReporterCard /> : <ReporterCard report={report} />}
         </div>
       </div>
     </div>
