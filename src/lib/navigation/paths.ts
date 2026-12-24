@@ -172,10 +172,13 @@ export function buildAdminSessionRefreshHref(options?: {
 export function buildAdminSessionInvalidateHref(options?: {
   next?: string | null;
   error?: AdminSessionRedirectError | null;
+  /** From `buildSessionEndProof`; without it a live session is kept. */
+  proof?: string | null;
 }): string {
   return withAdminQuery(ADMIN_SESSION_INVALIDATE_PATH, {
     next: sanitizeAdminPath(options?.next),
     error: sanitizeAdminSessionRedirectError(options?.error),
+    proof: options?.proof,
   });
 }
 

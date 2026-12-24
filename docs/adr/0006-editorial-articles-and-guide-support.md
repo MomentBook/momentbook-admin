@@ -51,7 +51,9 @@ from that body and article metadata.
   code; raw HTML is skipped and only http(s) URLs are kept. It shows `#` and
   `##` as h2, `###` as h3 and deeper as h4, and `*em*` and numbered lists as
   plain text. The image rules above are checked in the form and in the action
-  (`findMarkdownImageProblem`).
+  (`findMarkdownImageProblem`). An image from a host the content security
+  policy does not allow shows as a link
+  ([0016](0016-content-security-and-session-end.md)).
 
 ## Public Guide Support Code
 

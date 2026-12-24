@@ -1,88 +1,18 @@
 import type { NextConfig } from "next";
-import { env, requiresHttpsUrls } from "./src/lib/env";
-
-function readOrigin(value: string | undefined): string | null {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    const parsed = new URL(value.trim());
-
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-
-    if (requiresHttpsUrls(env) && parsed.protocol !== "https:") {
-      return null;
-    }
-
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
-
-function buildConnectSrc(): string[] {
-  const values = ["'self'"];
-  const apiOrigin = readOrigin(env.NEXT_PUBLIC_API_BASE_URL);
-
-  if (apiOrigin) {
-    values.push(apiOrigin);
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    values.push("http://localhost:3001", "http://127.0.0.1:3001");
-  }
-
-  return values;
-}
-
-function buildImgSrc(): string[] {
-  const values = [
-    "'self'",
-    "data:",
-    "blob:",
-    "https:",
-    "https://cdn.momentbook.app",
-    "https://cdn-dev.momentbook.app",
-    "https://d1mnbpnyxoksha.cloudfront.net",
-    "https://d17831w57uibmm.cloudfront.net",
-  ];
-
-  if (process.env.NODE_ENV !== "production") {
-    values.push("http://localhost:3001", "http://127.0.0.1:3001");
-  }
-
-  return values;
-}
+// Validates the environment, so a build with a bad variable fails.
+import "./src/lib/env";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     unoptimized: true,
   },
+  // The content security policy carries a nonce, so src/proxy.ts sends it.
   async headers() {
-    const csp = [
-      "default-src 'self'",
-      `connect-src ${buildConnectSrc().join(" ")}`,
-      `img-src ${buildImgSrc().join(" ")}`,
-      "font-src 'self' data:",
-      "style-src 'self' 'unsafe-inline'",
-      "script-src 'self' 'unsafe-inline'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; ");
-
     return [
       {
         source: "/:path*",
         headers: [
-          {
-            key: "Content-Security-Policy",
-            value: csp,
-          },
           {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",

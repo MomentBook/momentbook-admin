@@ -25,8 +25,8 @@ not taken (ADR 0015). Auth: Nest API role/RBAC-backed, encrypted
   (with the layer rule) → `yarn test` (`vitest run`). Gate before done:
   `yarn verify && yarn build`.
 - `yarn build` validates the environment (`src/lib/env.ts`): a missing
-  `ADMIN_SESSION_SECRET`, or an http admin or API URL in a production build
-  that is not local, fails it. Tests run with `SKIP_ENV_VALIDATION=true`.
+  `ADMIN_SESSION_SECRET` or one under 32 characters, or an http admin or API
+  URL in a production build that is not local, fails it. Tests run with `SKIP_ENV_VALIDATION=true`.
 - `yarn generate:api` writes path types to `src/lib/api/generated/` (committed,
   never edited by hand; ADR 0012, 0015). Pass `API_SPEC_DIR=<dir>` (committed
   documents, such as `../momentbook-api/docs/openapi`) or `API_SPEC_URL=<url>`
@@ -60,6 +60,9 @@ below, and `yarn lint` fails anything else (`eslint.boundaries.mjs`, ADR 0014):
   params are read with the route's nuqs loader in
   `src/lib/navigation/<f>-routes.ts`, and links are built there or in
   `paths.ts`.
+- `src/proxy.ts` sends the content security policy (ADR 0016). A new script or
+  image host fails in the browser, not in the build: images go in
+  `src/lib/security/image-origins.ts`.
 - Files are kebab-case. A server-only module starts with
   `import "server-only"`; a `"use server"` file exports only async functions.
   Imports are `@/…` across folders and `./…` inside one, never `../`.
@@ -78,7 +81,7 @@ Admin-only, at the root of the admin origin: `/` (attention overview),
 Do not expand into public UX. Ownership transfers require an ADR.
 
 ## Architecture
-Design decisions: `docs/adr/README.md` (15 ADRs). Product and UX intent:
+Design decisions: `docs/adr/README.md` (16 ADRs). Product and UX intent:
 `docs/DESIGN.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->

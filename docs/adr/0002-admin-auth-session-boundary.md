@@ -40,7 +40,9 @@ Login, session bootstrap, refresh, and action/session guards must preserve both:
   they can refresh before mutation.
 - `src/app/session/refresh/route.ts` and
   `src/app/session/invalidate/route.ts` redirect through the canonical admin
-  origin from `resolveSiteUrl()`, not the incoming request origin.
+  origin from `resolveSiteUrl()`, not the incoming request origin. The second
+  ends a live session only with a proof from our own page
+  ([0016](0016-content-security-and-session-end.md)).
 - `logoutAdminAction` (`src/lib/auth/logout-action.ts`) attempts backend logout but
   clears the local admin session even if backend logout fails.
 
@@ -59,7 +61,7 @@ Login, session bootstrap, refresh, and action/session guards must preserve both:
 - Do not silently ignore backend 401/403 responses; map them to session
   invalidation or access-denied login notices.
 - Session or auth changes should run:
-  `yarn vitest run scripts/__tests__/admin-session-routes.test.ts scripts/__tests__/admin-paths.test.ts scripts/__tests__/admin-login.test.ts scripts/__tests__/admin-session-schema.test.ts`
+  `yarn vitest run scripts/__tests__/admin-session-routes.test.ts scripts/__tests__/admin-session-invalidate.test.ts scripts/__tests__/admin-paths.test.ts scripts/__tests__/admin-login.test.ts scripts/__tests__/admin-session-schema.test.ts`
 - Also run `yarn tsc --noEmit` for shared session, route, or config type
   changes, and `yarn build` for deployment/origin behavior changes.
 
