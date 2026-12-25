@@ -8,11 +8,15 @@ const LOGIN_FLASH: FlashMessages<{ mutation: string | null; error: string | null
   },
   errors: {
     missing_fields: "Enter email and password.",
-    invalid_credentials: "Invalid password.",
+    invalid_credentials: "Wrong email or password.",
     admin_only: "This account is not authorized for admin access.",
     admin_access_denied: "This account no longer has admin access.",
     session_expired: "Session expired. Sign in again.",
-    service_unavailable: "Service unavailable.",
+    session_superseded: "This account signed in somewhere else, which ended this session. Sign in again.",
+    two_factor_required: "Two-factor sign-in is on for this account. Sign in again with a code.",
+    two_factor_enrollment_required:
+      "Admin accounts now need two-factor sign-in. Sign in again to set it up.",
+    service_unavailable: "The API server is not answering.",
   },
 };
 

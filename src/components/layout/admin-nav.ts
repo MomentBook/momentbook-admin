@@ -20,7 +20,9 @@ export type AdminNavKey =
   | "articles"
   | "metrics"
   | "storage"
-  | "audit";
+  | "audit"
+  // Reached from the account's name at the foot of the sidebar.
+  | "account";
 
 export const ADMIN_NAV_ITEMS: ReadonlyArray<{
   key: AdminNavKey;

@@ -5,10 +5,14 @@ import { redirect } from "next/navigation";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { type AdminSession, adminSessionSchema, buildAdminSession } from "./session-schema";
 import { hasAdminRole, readTokenClaims } from "./token";
+import { buildSpentSessionMark } from "./session-end-proof";
 import { refreshAdminTokens } from "@/lib/api/auth";
+import { isBackendApiError } from "@/lib/api/client";
 import {
   buildAdminLoginHref,
   buildAdminSessionRefreshHref,
+  withAdminQuery,
+  type AdminSessionRedirectError,
 } from "@/lib/navigation/paths";
 import { ENV } from "@/lib/env";
 
@@ -108,40 +112,100 @@ function requiresAdminSessionRefresh(session: AdminSession): boolean {
   );
 }
 
-async function buildRefreshedAdminSession(
-  session: AdminSession,
-): Promise<AdminSession | null> {
-  try {
-    const refreshed = await refreshAdminTokens(session.refreshToken);
-    const claims = readTokenClaims(refreshed.accessToken);
+/** What came of a refresh. Only `ended` is the API's word that the session is
+ * over; `unavailable` says nothing about it. */
+export type RefreshOutcome =
+  | { status: "active"; session: AdminSession }
+  | { status: "ended"; error: AdminSessionRedirectError }
+  | { status: "unavailable" };
 
-    if (!claims || !hasAdminRole(claims)) {
-      return null;
+/** Why the API refused a refresh, or `unavailable`. A 403 without an
+ * `errorCode` is not from the API (a proxy in between answers so). */
+function readRefreshRefusal(error: unknown): RefreshOutcome {
+  if (isBackendApiError(error) && error.statusCode === 401) {
+    return {
+      status: "ended",
+      error: error.errorCode === "SESSION_SUPERSEDED" ? "session_superseded" : "session_expired",
+    };
+  }
+
+  if (isBackendApiError(error) && error.statusCode === 403 && error.errorCode) {
+    return { status: "ended", error: "admin_access_denied" };
+  }
+
+  return { status: "unavailable" };
+}
+
+/** No answer, or a 5xx: the API may have used the token up already. */
+function isAnswerLost(error: unknown): boolean {
+  return !isBackendApiError(error) || error.statusCode >= 500;
+}
+
+/** Asks once more at once when the answer was lost. The API takes a repeat
+ * within seconds for one, and answers 401 if the token was used; a repeat made
+ * later, by the admin trying again, would look like theft to it. */
+async function requestTokens(refreshToken: string) {
+  try {
+    return await refreshAdminTokens(refreshToken);
+  } catch (error) {
+    if (!isAnswerLost(error)) {
+      throw error;
     }
 
-    return buildAdminSession(refreshed, session);
-  } catch {
-    return null;
+    return refreshAdminTokens(refreshToken);
   }
 }
 
-export async function refreshAdminSession(
+/**
+ * Renews a session and stores it. It never clears the cookie: a refresh token
+ * works once, so of two tabs that refresh together one is refused, and its
+ * answer would wipe the session the other just stored. `/session/refresh`
+ * clears it, once the browser has shown what it still holds.
+ */
+export async function renewAdminSession(
   cookieStore: AdminCookieStore,
   session: AdminSession,
-): Promise<AdminSession | null> {
-  if (!requiresAdminSessionRefresh(session)) {
-    return session;
-  }
+): Promise<RefreshOutcome> {
+  let nextSession: AdminSession;
 
-  const nextSession = await buildRefreshedAdminSession(session);
+  try {
+    const refreshed = await requestTokens(session.refreshToken);
+    const claims = readTokenClaims(refreshed.accessToken);
 
-  if (!nextSession) {
-    await clearAdminSession(cookieStore);
-    return null;
+    if (claims && !hasAdminRole(claims)) {
+      return { status: "ended", error: "admin_access_denied" };
+    }
+
+    nextSession = buildAdminSession(refreshed, session);
+  } catch (error) {
+    return readRefreshRefusal(error);
   }
 
   await createAdminSession(cookieStore, nextSession);
-  return nextSession;
+  return { status: "active", session: nextSession };
+}
+
+/** Renews a session that is about to end; any other is left as it is. */
+export async function refreshAdminSession(
+  cookieStore: AdminCookieStore,
+  session: AdminSession,
+): Promise<RefreshOutcome> {
+  return requiresAdminSessionRefresh(session)
+    ? renewAdminSession(cookieStore, session)
+    : { status: "active", session };
+}
+
+/** Where a refused refresh goes on: a new request, which brings the cookie the
+ * browser holds by then. */
+export function buildSpentSessionHref(
+  session: AdminSession,
+  error: AdminSessionRedirectError,
+  next: string,
+): string {
+  return buildAdminSessionRefreshHref({
+    next,
+    spent: { mark: buildSpentSessionMark(session), error },
+  });
 }
 
 /** Clears the cookie the request brought. A request without one gets no answer
@@ -204,16 +268,22 @@ export async function requireAdminActionSession(
     );
   }
 
-  const refreshedSession = await refreshAdminSession(cookieStore, session);
+  const outcome = await refreshAdminSession(cookieStore, session);
 
-  if (!refreshedSession) {
-    redirect(
-      buildAdminLoginHref({
-        next: nextPath,
-        error: "session_expired",
-      }),
-    );
+  if (outcome.status === "active") {
+    return outcome.session;
   }
 
-  return refreshedSession;
+  // The action does not run, and the page it returns to says so.
+  const next = withAdminQuery(nextPath, {
+    mutation: null,
+    message: null,
+    error: "change_not_sent",
+  });
+
+  redirect(
+    outcome.status === "ended"
+      ? buildSpentSessionHref(session, outcome.error, next)
+      : buildAdminLoginHref({ next, error: "service_unavailable" }),
+  );
 }
