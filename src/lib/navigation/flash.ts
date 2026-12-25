@@ -20,6 +20,11 @@ export type FlashMessages<Q> = {
   errors?: Readonly<Record<string, FlashCopy<Q>>>;
 };
 
+/** What any page may be left with, whichever action it came from. */
+const SHARED_ERRORS: Readonly<Record<string, FlashCopy<unknown>>> = {
+  change_not_sent: "Nothing was changed: your session was being renewed. Try again.",
+};
+
 function pick<Q>(
   query: Q,
   code: string | null | undefined,
@@ -48,6 +53,7 @@ export function resolveFlash<Q extends FlashQuery>(
 ): Flash | null {
   return (
     pick(query, query.mutation, messages.mutations, "success") ??
-    pick(query, query.error, messages.errors, "error")
+    pick(query, query.error, messages.errors, "error") ??
+    pick(query, query.error, SHARED_ERRORS, "error")
   );
 }

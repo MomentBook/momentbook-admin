@@ -13,3 +13,12 @@ import type { AdminSession } from "./session-schema";
 export function buildSessionEndProof(session: Pick<AdminSession, "accessToken">): string {
   return createHash("sha256").update(`session-end:${session.accessToken}`).digest("base64url");
 }
+
+/**
+ * Names the session whose refresh the API refused, so that `/session/refresh`
+ * can tell it from a newer one another tab stored meanwhile (ADR 0017). It
+ * gives nothing of the refresh token away.
+ */
+export function buildSpentSessionMark(session: Pick<AdminSession, "refreshToken">): string {
+  return createHash("sha256").update(`session-spent:${session.refreshToken}`).digest("base64url");
+}

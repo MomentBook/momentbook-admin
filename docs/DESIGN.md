@@ -48,13 +48,17 @@ Component use:
 | Back links | `BackLink` (`back-link.tsx`, breadcrumb) |
 | Empty states | `Empty`; a filter that matches nothing says so |
 | Irreversible, outward-facing or consequential actions (ban, sign out, allowance) | `ConfirmActionForm` (`confirm-action-form.tsx`, `AlertDialog`) |
+| A code for two-factor sign-in, its set-up and recovery codes | `CodeField`, `EnrollStep`, `RecoveryCodesStep` (`src/entities/two-factor/components/`); the QR code stays black on white in both themes, so that phones can read it |
 | Reasons stored in the audit log | `ReasonField` (`reason-field.tsx`) |
 | Fullscreen photo inspection | `ReviewPhotoGallery` (`src/features/reviews/components/`, yet-another-react-lightbox) |
 | Forms | `<form action={serverAction}>` with `Field`, `Input`, `Textarea`, `Select`, `RadioGroup`, `Checkbox`; the article editor and login validate in the browser with react-hook-form and the action's zod schema |
 
 ## Product Surfaces
 
-- `/login`: admin sign-in (email and password; backend RBAC decides access).
+- `/login`: admin sign-in, one step at a time in the same card: email and
+  password, then a code (or a recovery code) for an account with two-factor
+  sign-in. When the API requires it, setting an app up and saving the recovery
+  codes follow the password. The API decides every step (ADR 0017).
 - `/`: **Attention** overview — "Needs action" tiles (pending reviews,
   translation pending with the alert note, open reports with Pending/Reviewed
   sub-links), an "as of" time, an "All clear" state when nothing is waiting,
@@ -107,6 +111,11 @@ Component use:
   real purchases only, with test purchases counted apart and a table by
   store, state and plan.
 - `/audit-log`: admin actions with filters; targets link to their screen.
+- `/account-security`: the signed-in admin's own two-factor sign-in, reached
+  from the account's name at the foot of the sidebar. Off: the password starts
+  the set-up. On: when it was set up, recovery codes left (a notice below
+  three), and changing the app, making new recovery codes or turning it off,
+  each confirmed with a code.
 - `/articles`: editorial article management for published-only markdown
   guide records, with language/category filters, pagination, derived
   summary/cover/reading-time display, and route visibility.
@@ -139,7 +148,7 @@ Component use:
   so in one line (ADR 0010).
 - **Call budget.** Every page adds its own calls to the 4 attention calls:
   `/users` 1, `/users/[userId]` 1 + 7, `/comments` 1, `/metrics` 2,
-  `/storage` 2, `/audit-log` 1 (ADR 0011; the older pages are in ADR 0010).
+  `/storage` 2, `/audit-log` 1, `/account-security` 1 (ADR 0011; the older pages are in ADR 0010).
 - **Queue.** Every tab uses the API order (first published, newest first).
   Rows carry the queue context (`status`, `page`) for the back link.
 - **Decisions.** Approve, Reject, and Move to pending are direct submit

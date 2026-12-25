@@ -6431,6 +6431,7 @@ __metadata:
     tailwindcss: ^4.3.3
     tw-animate-css: ~1.4.0
     typescript: ^5
+    uqr: 0.1.3
     vitest: ^4.1.12
     yet-another-react-lightbox: 3.33.0
     zod: 4.6.7
@@ -8342,6 +8343,13 @@ __metadata:
   bin:
     update-browserslist-db: cli.js
   checksum: d6df4b9f400117f009b1101f7e0caef0527562941fcd59bf03011709cef43cd1f6454e89ef0cbf817a509127fcec9c53456caaf74225e62c9092f84f6fc5ebef
+  languageName: node
+  linkType: hard
+
+"uqr@npm:0.1.3":
+  version: 0.1.3
+  resolution: "uqr@npm:0.1.3"
+  checksum: 1cf99387c60b79b4cb2d38d8fd69db9c18a669c14fd21dbbbb068fdc25f666a9e06f3407ea1ee79d559f0881f168c3a5ac8eb0c25666c249bd367fb68f42892a
   languageName: node
   linkType: hard
 

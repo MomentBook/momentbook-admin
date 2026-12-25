@@ -59,9 +59,10 @@ export function ConfirmActionForm({
   title,
   description,
   confirmLabel,
+  keepOpen = false,
   children,
 }: {
-  action: (formData: FormData) => Promise<never>;
+  action: (formData: FormData) => void | Promise<void>;
   fields: Record<string, string>;
   triggerLabel: string;
   triggerVariant?: ButtonVariant;
@@ -69,6 +70,9 @@ export function ConfirmActionForm({
   title: string;
   description: string;
   confirmLabel: string;
+  /** For an action that answers in place instead of redirecting: the dialog
+   * stays for a refusal shown inside it, and a success replaces its page. */
+  keepOpen?: boolean;
   /** Extra inputs shown inside the dialog form. */
   children?: ReactNode;
 }) {
@@ -96,7 +100,7 @@ export function ConfirmActionForm({
             <ConfirmSubmitButton
               label={confirmLabel}
               variant={triggerVariant === "destructive" ? "destructive" : "default"}
-              onSettled={() => setOpen(false)}
+              onSettled={() => setOpen(keepOpen)}
             />
           </AlertDialogFooter>
         </form>

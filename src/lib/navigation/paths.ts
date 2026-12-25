@@ -8,6 +8,7 @@ export const ADMIN_COMMENTS_PATH = "/comments";
 export const ADMIN_METRICS_PATH = "/metrics";
 export const ADMIN_STORAGE_PATH = "/storage";
 export const ADMIN_AUDIT_LOG_PATH = "/audit-log";
+export const ADMIN_ACCOUNT_SECURITY_PATH = "/account-security";
 export const ADMIN_SESSION_PATH = "/session";
 export const ADMIN_SESSION_REFRESH_PATH = "/session/refresh";
 export const ADMIN_SESSION_INVALIDATE_PATH = "/session/invalidate";
@@ -19,9 +20,15 @@ export type AdminWorkspaceTab =
   | "published"
   | "articles"
   | "reports";
-export type AdminSessionRedirectError =
-  | "session_expired"
-  | "admin_access_denied";
+/** Why a session ended, as the sign-in page's `?error=` says it. */
+const ADMIN_SESSION_REDIRECT_ERRORS = [
+  "session_expired",
+  "session_superseded",
+  "admin_access_denied",
+  "two_factor_required",
+  "two_factor_enrollment_required",
+] as const;
+export type AdminSessionRedirectError = (typeof ADMIN_SESSION_REDIRECT_ERRORS)[number];
 export type AdminArticleWorkspaceStatus =
   | "published"
   | "archived"
@@ -136,11 +143,7 @@ export function buildAdminLoginHref(options?: {
 export function sanitizeAdminSessionRedirectError(
   value: string | null | undefined,
 ): AdminSessionRedirectError | null {
-  if (value === "session_expired" || value === "admin_access_denied") {
-    return value;
-  }
-
-  return null;
+  return ADMIN_SESSION_REDIRECT_ERRORS.find((error) => error === value) ?? null;
 }
 
 export function withAdminQuery(
@@ -163,9 +166,14 @@ export function withAdminQuery(
 
 export function buildAdminSessionRefreshHref(options?: {
   next?: string | null;
+  /** From `buildSpentSessionMark`: the session the API just refused, and why. */
+  spent?: { mark: string; error: AdminSessionRedirectError; look?: number };
 }): string {
   return withAdminQuery(ADMIN_SESSION_REFRESH_PATH, {
     next: sanitizeAdminPath(options?.next),
+    spent: options?.spent?.mark,
+    error: options?.spent?.error,
+    look: options?.spent?.look ? String(options.spent.look) : null,
   });
 }
 

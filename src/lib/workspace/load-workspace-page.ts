@@ -6,6 +6,7 @@ import { isBackendApiError } from "@/lib/api/client";
 import { loadAttentionCounts, type AttentionCounts } from "./attention";
 import { buildAdminSessionInvalidateHref } from "@/lib/navigation/paths";
 import { requireAdminApiSession } from "@/lib/auth/session";
+import { readSessionEnd } from "@/lib/auth/session-end";
 import { buildSessionEndProof } from "@/lib/auth/session-end-proof";
 import type { AdminSession } from "@/lib/auth/session-schema";
 
@@ -36,21 +37,13 @@ export async function loadWorkspacePage<T>(options: {
 
     return { data, counts, session };
   } catch (error) {
-    if (isBackendApiError(error) && error.statusCode === 401) {
-      redirect(
-        buildAdminSessionInvalidateHref({
-          next: options.returnTo,
-          error: "session_expired",
-          proof: buildSessionEndProof(session),
-        }),
-      );
-    }
+    const ended = isBackendApiError(error) ? readSessionEnd(error) : null;
 
-    if (isBackendApiError(error) && error.statusCode === 403) {
+    if (ended) {
       redirect(
         buildAdminSessionInvalidateHref({
           next: options.returnTo,
-          error: "admin_access_denied",
+          error: ended,
           proof: buildSessionEndProof(session),
         }),
       );

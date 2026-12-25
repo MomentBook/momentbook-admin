@@ -260,7 +260,7 @@ export interface paths {
          * Confirm a representative email change
          * @description **Access:** Bearer access token required.
          *
-         *     Step 2: verifies the code sent by `POST /auth/email/change/request` and makes `newEmail` the account's representative email. If the account has an email login credential, it is moved to the new address as well (with several, only one of them). The session stays valid. A security notice is emailed to the previous representative address, if any, in the account's preferred language (else the request language, `Accept-Language`), followed by the same notice in English when that language is not English; English alone by default.
+         *     Step 2: verifies the code sent by `POST /auth/email/change/request` and makes `newEmail` the account's representative email. The account's email login credentials are not changed: an address that signed in before still does, and the new one signs in only after `POST /auth/email-credential/confirm`. The session stays valid. A security notice is emailed to the previous representative address, if any, in the account's preferred language (else the request language, `Accept-Language`), followed by the same notice in English when that language is not English; English alone by default.
          *
          *     A 401 with an `EMAIL_OTP_*` errorCode is about the code, not the access token: do not refresh the session on it. Rate limit: 10 requests per 5 minutes per client IP, counted separately for each operation.
          */
@@ -358,6 +358,28 @@ export interface paths {
          *     Removes one of the account's email login credentials, so the address can no longer sign in. The representative (contact) email is not changed. Refused with 409 when it is the account's last sign-in method (passkeys, email credentials, Google/Apple identities and a password all count). No `X-Action-Grant` is required (ADR-0081). Rate limit: 10 requests per 5 minutes per client IP, counted separately for each operation.
          */
         delete: operations["AuthEmailCredentialController_removeEnrollment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/enrollment/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start enrolling in two-factor sign-in
+         * @description **Access:** Public — no credentials.
+         *
+         *     For an admin who is not enrolled. Checks the email and password again, whatever session the client has, and answers a challenge for `POST /auth/two-factor/enrollment/start`. No session is started or changed. Shares the limits of `POST /auth/email/login`: 10 requests per 5 minutes per client IP, counted separately for each operation, and separately 5 requests per 15 minutes per email address.
+         */
+        post: operations["AuthTwoFactorEnrollmentChallengeController_startEnrollmentChallenge"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -632,6 +654,160 @@ export interface paths {
          *     The challenge (`txId`) is single-use: this call consumes it even when verification fails, so start again from `prepare`. A 401 with a `SENSITIVE_ACTION_*` errorCode is about the device credential, not the access token: do not refresh the session on it. The bad-signature 401 (`Authorization could not be verified`) carries no errorCode, like an invalid-token 401 — do not auto-refresh on this operation. Rate limit: 10 requests per 5 minutes per account, counted separately for prepare and confirm.
          */
         post: operations["AuthSensitiveActionController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/enrollment/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the secret to enrol an authenticator app with
+         * @description **Access:** Public — no credentials.
+         *
+         *     Answers the secret for the QR code. Nothing is enrolled until `POST /auth/two-factor/enrollment/confirm`; the same challenge answers the same secret again.
+         */
+        post: operations["AuthTwoFactorController_startEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/enrollment/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish enrolling with a code from the app
+         * @description **Access:** Public — no credentials.
+         *
+         *     Enrols the authenticator app once its code is right, or changes to it when the challenge came from `POST /auth/two-factor/replacement`. Answers ten new recovery codes, shown this once, and a session that passed two-factor sign-in. If the answer is lost, sign in with the app and make new recovery codes. On success a new session starts: the response carries a fresh access/refresh token pair and every other refresh token of the account is deactivated (one active session per account). `X-Platform` and `User-Agent`, when sent, are stored with the session. Check `consents.requiresAction`: a new or not-yet-activated account must accept the required consents (`POST /core/users/consents`) and then refresh its token. Check `deletion`: when it is set the account is scheduled for deletion; show the restore screen (`POST /core/users/me/deletion/cancel`).
+         */
+        post: operations["AuthTwoFactorController_confirmEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a password sign-in with a code
+         * @description **Access:** Public — no credentials.
+         *
+         *     The second step after `POST /auth/email/login` answered `TWO_FACTOR_REQUIRED`. Starts the only kind of session the admin API of an enrolled admin opens for; refreshing it keeps that. On success a new session starts: the response carries a fresh access/refresh token pair and every other refresh token of the account is deactivated (one active session per account). `X-Platform` and `User-Agent`, when sent, are stored with the session. Check `consents.requiresAction`: a new or not-yet-activated account must accept the required consents (`POST /core/users/consents`) and then refresh its token. Check `deletion`: when it is set the account is scheduled for deletion; show the restore screen (`POST /core/users/me/deletion/cancel`).
+         */
+        post: operations["AuthTwoFactorController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the state of two-factor sign-in
+         * @description **Access:** Bearer access token of an active admin required (role and status are read from the database on every request).
+         *
+         *     When the app was enrolled and how many recovery codes are left.
+         */
+        get: operations["AuthTwoFactorController_getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make new recovery codes
+         * @description **Access:** Bearer access token of an active admin required (role and status are read from the database on every request).
+         *
+         *     Needs a code given for this. The old recovery codes stop working.
+         */
+        post: operations["AuthTwoFactorController_replaceRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start changing to another authenticator app
+         * @description **Access:** Bearer access token of an active admin required (role and status are read from the database on every request).
+         *
+         *     Needs a code given for this: of the current app, or a recovery code when the phone is lost. Answers a challenge for `POST /auth/two-factor/enrollment/start`. The current app works until the new one is confirmed.
+         */
+        post: operations["AuthTwoFactorController_startReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove two-factor sign-in
+         * @description **Access:** Bearer access token of an active admin required (role and status are read from the database on every request).
+         *
+         *     Needs a code given for this. Removes the app and the recovery codes. While the server enforces two-factor sign-in the admin API is closed afterwards until the admin enrols again.
+         */
+        post: operations["AuthTwoFactorController_disable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1005,6 +1181,19 @@ export interface components {
         EmailCredentialListDto: {
             /** @description The caller's email login credentials, newest first. */
             items: components["schemas"]["EmailCredentialDto"][];
+        };
+        TwoFactorChallengeDto: {
+            /**
+             * @description Finishes the second step, and nothing else. Send it with the code; keep it out of URLs and logs.
+             * @example q3Yb0m1cWcP2o4sT6uV8xZ-aBcDeFgHiJkLmNoPqRsT
+             */
+            challengeToken: string;
+            /**
+             * Format: date-time
+             * @description When `challengeToken` stops working.
+             * @example 2026-12-25T03:10:00.000Z
+             */
+            challengeExpiresAt: string;
         };
         PasskeyRelyingPartyDto: {
             /**
@@ -1498,6 +1687,97 @@ export interface components {
              */
             expiresAt: string;
         };
+        TwoFactorChallengeTokenDto: {
+            /**
+             * @description The `challengeToken` the password was answered with.
+             * @example q3Yb0m1cWcP2o4sT6uV8xZ-aBcDeFgHiJkLmNoPqRsT
+             */
+            challengeToken: string;
+        };
+        TwoFactorEnrollmentStartDto: {
+            /**
+             * @description The secret in base32, to type into the app by hand.
+             * @example JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+             */
+            secret: string;
+            /**
+             * @description The same secret as an `otpauth://` URI, to show as a QR code. Draw it on the client; never send it to a QR service.
+             * @example otpauth://totp/MomentBook%20Admin:admin%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=MomentBook%20Admin&algorithm=SHA1&digits=6&period=30
+             */
+            otpauthUri: string;
+            /**
+             * Format: date-time
+             * @description When the challenge stops working and the enrolment has to start again.
+             * @example 2026-12-25T03:10:00.000Z
+             */
+            challengeExpiresAt: string;
+        };
+        ConfirmTwoFactorEnrollmentDto: {
+            /**
+             * @description The `challengeToken` the password was answered with.
+             * @example q3Yb0m1cWcP2o4sT6uV8xZ-aBcDeFgHiJkLmNoPqRsT
+             */
+            challengeToken: string;
+            /**
+             * @description The 6 digits the authenticator app shows for the new secret.
+             * @example 482913
+             */
+            code: string;
+        };
+        TwoFactorEnrollmentDto: {
+            /**
+             * @description Ten recovery codes, each good for one use in place of an app code. Shown this once: the server keeps only their hashes.
+             * @example [
+             *       "K7QD-2MXA-PR5T-WZ3B",
+             *       "H4NC-V6YE-J2LS-QF7U"
+             *     ]
+             */
+            recoveryCodes: string[];
+            /** @description A new session that passed two-factor sign-in. It replaces the one the client had. */
+            session: components["schemas"]["AuthSessionDto"];
+        };
+        VerifyTwoFactorDto: {
+            /**
+             * @description The 6 digits the authenticator app shows, or a recovery code (case, spaces and dashes do not matter). Either works once.
+             * @example 482913
+             */
+            code: string;
+            /**
+             * @description The `challengeToken` of the `TWO_FACTOR_REQUIRED` answer to `POST /auth/email/login`.
+             * @example q3Yb0m1cWcP2o4sT6uV8xZ-aBcDeFgHiJkLmNoPqRsT
+             */
+            challengeToken: string;
+        };
+        TwoFactorStatusDto: {
+            /**
+             * Format: date-time
+             * @description When the current authenticator app was enrolled.
+             * @example 2026-12-25T03:00:00.000Z
+             */
+            enrolledAt: string;
+            /**
+             * @description Recovery codes not used yet, of ten.
+             * @example 9
+             */
+            recoveryCodesLeft: number;
+        };
+        TwoFactorCodeDto: {
+            /**
+             * @description The 6 digits the authenticator app shows, or a recovery code (case, spaces and dashes do not matter). Either works once.
+             * @example 482913
+             */
+            code: string;
+        };
+        TwoFactorRecoveryCodesDto: {
+            /**
+             * @description Ten recovery codes, each good for one use in place of an app code. Shown this once: the server keeps only their hashes.
+             * @example [
+             *       "K7QD-2MXA-PR5T-WZ3B",
+             *       "H4NC-V6YE-J2LS-QF7U"
+             *     ]
+             */
+            recoveryCodes: string[];
+        };
         ApiErrorResponseDto: {
             /**
              * @description The HTTP status code, repeated in the body.
@@ -1514,6 +1794,12 @@ export interface components {
              * @example property foo should not exist
              */
             message: string;
+            /**
+             * Format: uuid
+             * @description Names this request in the service log; the same value as the `X-Request-Id` response header. Show it or send it with a problem report.
+             * @example 3f0c9d52-6a1e-4b7f-9a63-2f5f0d1c8e47
+             */
+            requestId: string;
         };
     };
     responses: never;
@@ -1545,6 +1831,7 @@ export type RequestEmailCredentialDto = components['schemas']['RequestEmailCrede
 export type ConfirmEmailCredentialDto = components['schemas']['ConfirmEmailCredentialDto'];
 export type EmailCredentialDto = components['schemas']['EmailCredentialDto'];
 export type EmailCredentialListDto = components['schemas']['EmailCredentialListDto'];
+export type TwoFactorChallengeDto = components['schemas']['TwoFactorChallengeDto'];
 export type PasskeyRelyingPartyDto = components['schemas']['PasskeyRelyingPartyDto'];
 export type PasskeyUserEntityDto = components['schemas']['PasskeyUserEntityDto'];
 export type PasskeyPublicKeyCredentialParamDto = components['schemas']['PasskeyPublicKeyCredentialParamDto'];
@@ -1566,6 +1853,14 @@ export type SensitiveActionPrepareDto = components['schemas']['SensitiveActionPr
 export type SensitiveActionChallengeDto = components['schemas']['SensitiveActionChallengeDto'];
 export type SensitiveActionConfirmDto = components['schemas']['SensitiveActionConfirmDto'];
 export type SensitiveActionGrantDto = components['schemas']['SensitiveActionGrantDto'];
+export type TwoFactorChallengeTokenDto = components['schemas']['TwoFactorChallengeTokenDto'];
+export type TwoFactorEnrollmentStartDto = components['schemas']['TwoFactorEnrollmentStartDto'];
+export type ConfirmTwoFactorEnrollmentDto = components['schemas']['ConfirmTwoFactorEnrollmentDto'];
+export type TwoFactorEnrollmentDto = components['schemas']['TwoFactorEnrollmentDto'];
+export type VerifyTwoFactorDto = components['schemas']['VerifyTwoFactorDto'];
+export type TwoFactorStatusDto = components['schemas']['TwoFactorStatusDto'];
+export type TwoFactorCodeDto = components['schemas']['TwoFactorCodeDto'];
+export type TwoFactorRecoveryCodesDto = components['schemas']['TwoFactorRecoveryCodesDto'];
 export type ApiErrorResponseDto = components['schemas']['ApiErrorResponseDto'];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -1930,6 +2225,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
+            /** @description Too many requests met on the same data at once. The refresh token may be used up already. One repeat, at once, is safe: a 401 then means sign in again. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
+                };
+            };
         };
     };
     AuthTokenController_logout: {
@@ -2041,6 +2356,8 @@ export interface operations {
             };
             /**
              * @description - The account is banned (`EMAIL_LOGIN_ACCOUNT_BANNED`)
+             *     - The password is right and the account is an admin enrolled in two-factor sign-in. No session is started: send `challengeToken` and a code to `POST /auth/two-factor/verify` (`TWO_FACTOR_REQUIRED`)
+             *     - The password is right, the account is an admin who is not enrolled in two-factor sign-in, and the server enforces it. No session is started: enrol with `challengeToken` at `POST /auth/two-factor/enrollment/start` (`TWO_FACTOR_ENROLLMENT_REQUIRED`)
              *     - The account is scheduled for deletion and the server sets a minimum app version for restoring it (`ACCOUNT_RESTORE_MIN_APP_VERSION`): `App-Version` is missing, unparseable or below it. No session is started; update the app (`ACCOUNT_PENDING_DELETION`)
              */
             403: {
@@ -2050,10 +2367,21 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"] & {
                         /**
+                         * @description Finishes the second step, and nothing else.
+                         * @example q3Yb0m1cWcP2o4sT6uV8xZ-aBcDeFgHiJkLmNoPqRsT
+                         */
+                        challengeToken?: string;
+                        /**
+                         * Format: date-time
+                         * @description When `challengeToken` stops working.
+                         * @example 2026-12-25T03:10:00.000Z
+                         */
+                        challengeExpiresAt?: string;
+                        /**
                          * @description The error codes this response can carry.
                          * @enum {string}
                          */
-                        errorCode?: "EMAIL_LOGIN_ACCOUNT_BANNED" | "ACCOUNT_PENDING_DELETION";
+                        errorCode?: "EMAIL_LOGIN_ACCOUNT_BANNED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_ENROLLMENT_REQUIRED" | "ACCOUNT_PENDING_DELETION";
                     };
                 };
             };
@@ -2269,6 +2597,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
+            /** @description Too many requests met on the same data at once. The code may be used up already: when a repeat is a 401, request a new code. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
+                };
+            };
         };
     };
     AuthEmailChangeController_requestChange: {
@@ -2346,13 +2694,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description The address is already an email login credential of another account */
+            /** @description The address is already an email login credential of another account (`EMAIL_IN_USE`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "EMAIL_IN_USE";
+                    };
                 };
             };
             /**
@@ -2480,13 +2834,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description The address is already an email login credential of another account */
+            /** @description The address is already an email login credential of another account (`EMAIL_IN_USE`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "EMAIL_IN_USE";
+                    };
                 };
             };
             /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
@@ -2511,6 +2871,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description Too many requests met on the same data at once. The address was not changed and the code is still valid; the same request can be sent again, and counts as another attempt. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
                 };
             };
         };
@@ -2587,13 +2967,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description The address is already an email login credential of another account */
+            /** @description The address is already an email login credential of another account (`EMAIL_IN_USE`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "EMAIL_IN_USE";
+                    };
                 };
             };
             /**
@@ -2721,13 +3107,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description The address is already an email login credential of another account */
+            /** @description The address is already an email login credential of another account (`EMAIL_IN_USE`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "EMAIL_IN_USE";
+                    };
                 };
             };
             /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
@@ -2752,6 +3144,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description Too many requests met on the same data at once. The address was not changed and the code is still valid; the same request can be sent again, and counts as another attempt. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
                 };
             };
         };
@@ -2881,8 +3293,38 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description It is the account's last sign-in method */
+            /** @description It is the account's last sign-in method (`LAST_SIGN_IN_METHOD`) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "LAST_SIGN_IN_METHOD";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2890,7 +3332,109 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            /** @description Too many requests met on the same data at once. Nothing was changed; the same request can be sent again. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorEnrollmentChallengeController_startEnrollmentChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLoginDto"];
+            };
+        };
+        responses: {
+            /** @description The password is right; enrol with the challenge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorChallengeDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description Unknown address, no password set, or wrong password — deliberately indistinguishable (`EMAIL_LOGIN_INVALID_CREDENTIALS`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "EMAIL_LOGIN_INVALID_CREDENTIALS";
+                    };
+                };
+            };
+            /**
+             * @description - The account is banned (`EMAIL_LOGIN_ACCOUNT_BANNED`)
+             *     - The password is right and the account is not an admin
+             *     - The account is scheduled for deletion and the server sets a minimum app version for restoring it (`ACCOUNT_RESTORE_MIN_APP_VERSION`): `App-Version` is missing, unparseable or below it. No session is started; update the app (`ACCOUNT_PENDING_DELETION`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "EMAIL_LOGIN_ACCOUNT_BANNED" | "ACCOUNT_PENDING_DELETION" | null;
+                    };
+                };
+            };
+            /** @description The admin is enrolled already (`TWO_FACTOR_ALREADY_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_ALREADY_ENROLLED";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation, and separately 5 requests per 15 minutes per email address. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -3067,13 +3611,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description This passkey (credential id) is already registered */
+            /** @description This passkey (credential id) is already registered (`PASSKEY_ALREADY_REGISTERED`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "PASSKEY_ALREADY_REGISTERED";
+                    };
                 };
             };
             /** @description Rate limit exceeded: 10 requests per 5 minutes per client IP, counted separately for each operation; an anonymous registration (the one that creates an account) also counts against 30 registrations per 24 hours per client IP, a fixed window, and a registration that creates no account is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
@@ -3363,13 +3913,19 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };
-            /** @description It is the account's last sign-in method */
+            /** @description It is the account's last sign-in method (`LAST_SIGN_IN_METHOD`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "LAST_SIGN_IN_METHOD";
+                    };
                 };
             };
             /** @description Rate limit exceeded: 10 requests per 5 minutes per account. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
@@ -3394,6 +3950,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description Too many requests met on the same data at once. Nothing was changed; the same request can be sent again. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
                 };
             };
         };
@@ -3956,6 +4532,858 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description Too many requests met on the same data at once. Nothing was authorized, and the challenge is used up: start again from `prepare`. (`SERVER_BUSY`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description Only with `SERVER_BUSY`: seconds to wait first. Also sent as the `Retry-After` header.
+                         * @example 1
+                         */
+                        retryAfter?: number;
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "SERVER_BUSY";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_startEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorChallengeTokenDto"];
+            };
+        };
+        responses: {
+            /** @description The secret to scan or type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorEnrollmentStartDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description `challengeToken` is unknown, expired, used, of another step, or its account ended its sessions since — start again with the password (`TWO_FACTOR_CHALLENGE_INVALID`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CHALLENGE_INVALID";
+                    };
+                };
+            };
+            /** @description The admin is enrolled already (`TWO_FACTOR_ALREADY_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_ALREADY_ENROLLED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_confirmEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmTwoFactorEnrollmentDto"];
+            };
+        };
+        responses: {
+            /** @description Enrolled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorEnrollmentDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description `challengeToken` is unknown, expired, used, of another step, or its account ended its sessions since — start again with the password (`TWO_FACTOR_CHALLENGE_INVALID`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CHALLENGE_INVALID";
+                    };
+                };
+            };
+            /**
+             * @description - The account is banned
+             *     - The account is scheduled for deletion and the server sets a minimum app version for restoring it (`ACCOUNT_RESTORE_MIN_APP_VERSION`): `App-Version` is missing, unparseable or below it. No session is started; update the app (`ACCOUNT_PENDING_DELETION`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | null;
+                    };
+                };
+            };
+            /**
+             * @description - The admin is enrolled already (`TWO_FACTOR_ALREADY_ENROLLED`)
+             *     - The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`)
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_ALREADY_ENROLLED" | "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description The code is wrong, too old, or was used before. The challenge stays valid: try the next code (`TWO_FACTOR_CODE_INVALID`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CODE_INVALID";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 5 wrong codes per 15 minutes and 30 per 24 hours per account, in every place a code is asked for together; a right code is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyTwoFactorDto"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description `challengeToken` is unknown, expired, used, of another step, or its account ended its sessions since — start again with the password (`TWO_FACTOR_CHALLENGE_INVALID`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CHALLENGE_INVALID";
+                    };
+                };
+            };
+            /**
+             * @description - The account is banned
+             *     - The account is scheduled for deletion and the server sets a minimum app version for restoring it (`ACCOUNT_RESTORE_MIN_APP_VERSION`): `App-Version` is missing, unparseable or below it. No session is started; update the app (`ACCOUNT_PENDING_DELETION`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | null;
+                    };
+                };
+            };
+            /** @description The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description The code is wrong, too old, or was used before. The challenge stays valid: try the next code (`TWO_FACTOR_CODE_INVALID`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CODE_INVALID";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 5 wrong codes per 15 minutes and 30 per 24 hours per account, in every place a code is asked for together; a right code is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enrolled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatusDto"];
+                };
+            };
+            /** @description The access token is missing, malformed, expired, or revoked (account banned or deleted, or sessions revoked since it was issued). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /**
+             * @description - The account is pending deletion, and this route does not serve such an account. (`ACCOUNT_PENDING_DELETION`)
+             *     - The account has not accepted the required consents, this route does not serve such an account, and the server enforces consent. (`CONSENT_REQUIRED`)
+             *     - The account is banned or deleted. (`ACCOUNT_BANNED`)
+             *     - The token does not belong to an active admin.
+             *     - The admin is enrolled in two-factor sign-in and the session has not passed it: sign in with the password and a code (`POST /auth/email/login`). (`TWO_FACTOR_REQUIRED`)
+             *     - The admin is not enrolled in two-factor sign-in and the server enforces it. (`TWO_FACTOR_ENROLLMENT_REQUIRED`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | "CONSENT_REQUIRED" | "ACCOUNT_BANNED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_ENROLLMENT_REQUIRED" | null;
+                    };
+                };
+            };
+            /** @description The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_replaceRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Ten new codes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorRecoveryCodesDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The access token is missing, malformed, expired, or revoked (account banned or deleted, or sessions revoked since it was issued). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /**
+             * @description - The account is pending deletion, and this route does not serve such an account. (`ACCOUNT_PENDING_DELETION`)
+             *     - The account has not accepted the required consents, this route does not serve such an account, and the server enforces consent. (`CONSENT_REQUIRED`)
+             *     - The account is banned or deleted. (`ACCOUNT_BANNED`)
+             *     - The token does not belong to an active admin.
+             *     - The admin is enrolled in two-factor sign-in and the session has not passed it: sign in with the password and a code (`POST /auth/email/login`). (`TWO_FACTOR_REQUIRED`)
+             *     - The admin is not enrolled in two-factor sign-in and the server enforces it. (`TWO_FACTOR_ENROLLMENT_REQUIRED`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | "CONSENT_REQUIRED" | "ACCOUNT_BANNED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_ENROLLMENT_REQUIRED" | null;
+                    };
+                };
+            };
+            /** @description The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description The code is wrong, too old, or was used before. The challenge stays valid: try the next code (`TWO_FACTOR_CODE_INVALID`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CODE_INVALID";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 5 wrong codes per 15 minutes and 30 per 24 hours per account, in every place a code is asked for together; a right code is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_startReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Enrol the other app with the challenge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorChallengeDto"];
+                };
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The access token is missing, malformed, expired, or revoked (account banned or deleted, or sessions revoked since it was issued). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /**
+             * @description - The account is pending deletion, and this route does not serve such an account. (`ACCOUNT_PENDING_DELETION`)
+             *     - The account has not accepted the required consents, this route does not serve such an account, and the server enforces consent. (`CONSENT_REQUIRED`)
+             *     - The account is banned or deleted. (`ACCOUNT_BANNED`)
+             *     - The token does not belong to an active admin.
+             *     - The admin is enrolled in two-factor sign-in and the session has not passed it: sign in with the password and a code (`POST /auth/email/login`). (`TWO_FACTOR_REQUIRED`)
+             *     - The admin is not enrolled in two-factor sign-in and the server enforces it. (`TWO_FACTOR_ENROLLMENT_REQUIRED`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | "CONSENT_REQUIRED" | "ACCOUNT_BANNED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_ENROLLMENT_REQUIRED" | null;
+                    };
+                };
+            };
+            /** @description The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description The code is wrong, too old, or was used before. The challenge stays valid: try the next code (`TWO_FACTOR_CODE_INVALID`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CODE_INVALID";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 5 wrong codes per 15 minutes and 30 per 24 hours per account, in every place a code is asked for together; a right code is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
+                };
+            };
+        };
+    };
+    AuthTwoFactorController_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed validation: a missing or malformed field, an unknown property, or a NUL character. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The access token is missing, malformed, expired, or revoked (account banned or deleted, or sessions revoked since it was issued). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /**
+             * @description - The account is pending deletion, and this route does not serve such an account. (`ACCOUNT_PENDING_DELETION`)
+             *     - The account has not accepted the required consents, this route does not serve such an account, and the server enforces consent. (`CONSENT_REQUIRED`)
+             *     - The account is banned or deleted. (`ACCOUNT_BANNED`)
+             *     - The token does not belong to an active admin.
+             *     - The admin is enrolled in two-factor sign-in and the session has not passed it: sign in with the password and a code (`POST /auth/email/login`). (`TWO_FACTOR_REQUIRED`)
+             *     - The admin is not enrolled in two-factor sign-in and the server enforces it. (`TWO_FACTOR_ENROLLMENT_REQUIRED`)
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string|null}
+                         */
+                        errorCode?: "ACCOUNT_PENDING_DELETION" | "CONSENT_REQUIRED" | "ACCOUNT_BANNED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_ENROLLMENT_REQUIRED" | null;
+                    };
+                };
+            };
+            /** @description The admin is not enrolled (`TWO_FACTOR_NOT_ENROLLED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_NOT_ENROLLED";
+                    };
+                };
+            };
+            /** @description The code is wrong, too old, or was used before. The challenge stays valid: try the next code (`TWO_FACTOR_CODE_INVALID`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_CODE_INVALID";
+                    };
+                };
+            };
+            /** @description Rate limit exceeded: 5 wrong codes per 15 minutes and 30 per 24 hours per account, in every place a code is asked for together; a right code is given back. No `retryAfter` is sent; back off before retrying (`AUTH_RATE_LIMIT_EXCEEDED`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "AUTH_RATE_LIMIT_EXCEEDED";
+                    };
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description The server has no usable encryption key, so an authenticator app can be neither enrolled nor checked. Recovery codes still work (`TWO_FACTOR_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"] & {
+                        /**
+                         * @description The error codes this response can carry.
+                         * @enum {string}
+                         */
+                        errorCode?: "TWO_FACTOR_UNAVAILABLE";
+                    };
                 };
             };
         };

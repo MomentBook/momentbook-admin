@@ -2,7 +2,9 @@
 
 ## Status
 
-Active. Date: 2026-12-25. Amends
+Active. Date: 2026-12-25. Amended by
+[0017](0017-two-factor-sign-in-and-session-refresh.md) (how `/session/refresh` ends a
+session). Amends
 [0001](0001-admin-app-ownership-and-runtime.md) (where the policy is set),
 [0002](0002-admin-auth-session-boundary.md) (how a session ends by URL),
 [0006](0006-editorial-articles-and-guide-support.md) (preview images) and

@@ -1,30 +1,45 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
+import { startTransition, useEffect, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FlashBanner } from "@/components/flash-banner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { loginAdminAction, type LoginState } from "@/features/auth/actions";
 import { loginFields } from "@/features/auth/schema";
 
-const INITIAL_STATE: LoginState = { error: null };
-
 /**
- * The sign-in form. The fields are checked as they are left and on submit
+ * The password step. The fields are checked as they are left and on submit
  * (`loginFields`, which the action applies too); the action's refusal shows
  * under them. Before hydration the form posts to the action as a plain form.
  */
-export function LoginForm({ nextPath }: { nextPath: string }) {
-  const [state, signIn, signingIn] = useActionState(loginAdminAction, INITIAL_STATE);
+export function LoginForm({
+  action,
+  pending,
+  state,
+  nextPath,
+}: {
+  action: (formData: FormData) => void;
+  pending: boolean;
+  state: { error: string | null };
+  nextPath: string;
+}) {
   const form = useForm({
     resolver: zodResolver(loginFields),
     mode: "onTouched",
     defaultValues: { email: "", password: "" },
   });
+  const { setFocus } = form;
   const { errors } = form.formState;
+
+  // Each answer is a new state, so the same refusal twice focuses twice. Back
+  // from a later step the fields are empty, and the email comes first.
+  useEffect(() => {
+    if (state.error) {
+      setFocus(form.getValues("email") ? "password" : "email");
+    }
+  }, [state, setFocus, form]);
 
   // handleSubmit cancels the native submit, so React does not run the form
   // action itself; a valid form is sent here instead.
@@ -32,12 +47,12 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
     const element = event.currentTarget;
 
     return form.handleSubmit(() => {
-      startTransition(() => signIn(new FormData(element)));
+      startTransition(() => action(new FormData(element)));
     })(event);
   };
 
   return (
-    <form action={signIn} onSubmit={submit} className="flex flex-col gap-4">
+    <form action={action} onSubmit={submit} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={nextPath} />
 
       <Field data-invalid={Boolean(errors.email)}>
@@ -68,8 +83,8 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
       <FlashBanner flash={state.error ? { tone: "error", message: state.error } : null} />
 
-      <Button type="submit" disabled={signingIn} className="w-full">
-        {signingIn ? "Signing in..." : "Sign in"}
+      <Button type="submit" disabled={pending} className="w-full">
+        {pending ? "Signing in..." : "Sign in"}
       </Button>
     </form>
   );

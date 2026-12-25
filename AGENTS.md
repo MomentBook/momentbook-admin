@@ -77,11 +77,12 @@ stop and ask. New modules are written test-first there.
 ## Boundary
 Admin-only, at the root of the admin origin: `/` (attention overview),
 `/reviews`, `/reports`, `/comments`, `/users`, `/articles`, `/metrics`,
-`/storage`, `/audit-log`, `/login`, `/session/refresh`, `/session/invalidate`.
+`/storage`, `/audit-log`, `/account-security`, `/login`, `/session/refresh`,
+`/session/invalidate`.
 Do not expand into public UX. Ownership transfers require an ADR.
 
 ## Architecture
-Design decisions: `docs/adr/README.md` (16 ADRs). Product and UX intent:
+Design decisions: `docs/adr/README.md` (17 ADRs). Product and UX intent:
 `docs/DESIGN.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
