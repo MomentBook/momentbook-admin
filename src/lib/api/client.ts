@@ -41,17 +41,35 @@ export function isBackendApiError(
 }
 
 export class AdminSessionExpiredError extends BackendApiError {
-  constructor(message = "Admin session expired") {
-    super(message, 401);
+  constructor(message = "Admin session expired", errorCode?: string) {
+    super(message, 401, errorCode);
     this.name = "AdminSessionExpiredError";
   }
 }
 
 export class AdminAccessDeniedError extends BackendApiError {
-  constructor(message = "Admin access required") {
-    super(message, 403);
+  // Private, so logging the error does not print it.
+  readonly #challengeToken?: string;
+
+  constructor(message = "Admin access required", errorCode?: string, challengeToken?: string) {
+    super(message, 403, errorCode);
     this.name = "AdminAccessDeniedError";
+    this.#challengeToken = challengeToken;
   }
+
+  /** What finishes a sign-in whose password was right (ADR 0017). */
+  readChallengeToken(): string | undefined {
+    return this.#challengeToken;
+  }
+}
+
+/** The challenge a refusal carries, read without `instanceof` for the reason
+ * `isBackendApiError` gives. */
+export function readChallengeToken(error: unknown): string | undefined {
+  const carrier = error as Partial<AdminAccessDeniedError> | null | undefined;
+  return typeof carrier?.readChallengeToken === "function"
+    ? carrier.readChallengeToken()
+    : undefined;
 }
 
 // ─── Response (contract v3, ADR 0012) ───────
@@ -61,6 +79,7 @@ export class AdminAccessDeniedError extends BackendApiError {
 const apiErrorBody = z.object({
   message: z.string().optional().catch(undefined),
   errorCode: z.string().optional().catch(undefined),
+  challengeToken: z.string().optional().catch(undefined),
 });
 
 /** The resource a 2xx carries (contract v3 has no envelope), nothing for a
@@ -87,11 +106,11 @@ export async function parseApiResponse<T>(response: Response): Promise<T> {
     const message = body.message ?? `Request failed with status ${response.status}`;
 
     if (response.status === 401) {
-      throw new AdminSessionExpiredError(message);
+      throw new AdminSessionExpiredError(message, body.errorCode);
     }
 
     if (response.status === 403) {
-      throw new AdminAccessDeniedError(message);
+      throw new AdminAccessDeniedError(message, body.errorCode, body.challengeToken);
     }
 
     throw new BackendApiError(message, response.status, body.errorCode);

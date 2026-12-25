@@ -4,6 +4,9 @@ import "./src/lib/env";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` prints a server function's arguments, and sign-in sends it
+  // passwords, codes and challenge tokens.
+  logging: { serverFunctions: false },
   images: {
     unoptimized: true,
   },

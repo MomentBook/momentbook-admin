@@ -77,6 +77,26 @@ describe("loadWorkspacePage", () => {
     );
   });
 
+  it("loadWorkspacePage asks for a sign-in with a code when the account turned it on", async () => {
+    cookies.mockResolvedValue(new Map());
+    requireAdminApiSession.mockResolvedValue({ accessToken: "t" });
+    loadAttentionCounts.mockResolvedValue(counts);
+    const { loadWorkspacePage } = await import("@/lib/workspace/load-workspace-page");
+
+    await expect(
+      loadWorkspacePage({
+        returnTo: "/reviews",
+        load: async () => {
+          throw Object.assign(new TestBackendApiError("refused", 403), {
+            errorCode: "TWO_FACTOR_REQUIRED",
+          });
+        },
+      }),
+    ).rejects.toThrow(
+      "REDIRECT:/session/invalidate?next=%2Freviews&error=two_factor_required",
+    );
+  });
+
   it("loadWorkspacePage maps a 403 from the counts to access denied", async () => {
     cookies.mockResolvedValue(new Map());
     requireAdminApiSession.mockResolvedValue({ accessToken: "t" });

@@ -13,6 +13,9 @@ Active.
 > **Amended by [0014](0014-source-layout-and-layer-boundaries.md):** 2026-11-16, `POST /session` is removed and the
 > code below moved under `src/`; the rules are unchanged.
 
+> **Amended by [0017](0017-two-factor-sign-in-and-session-refresh.md):** 2026-12-25, sign-in can take a second step, and only
+> the API's answer ends a session.
+
 The Nest API is authoritative for authentication, token claims, admin role/RBAC,
 and admin mutations. The local `momentbook_admin_session` cookie is only an
 encrypted web-session wrapper around backend access and refresh tokens.
@@ -34,7 +37,8 @@ Login, session bootstrap, refresh, and action/session guards must preserve both:
   nothing called it, and it trusted tokens it never verified.
 - `src/lib/auth/session.ts` encrypts/decrypts the cookie with `jose`, scopes it to
   path `/` (the admin routes are at the root), refreshes access tokens inside a
-  60 second window, and clears local sessions when refresh fails.
+  60 second window, and ends a session only when the API says it is over
+  ([0017](0017-two-factor-sign-in-and-session-refresh.md)).
 - `requireAdminApiSession` redirects near-expiry sessions to
   `/session/refresh`; server actions use `requireAdminActionSession` so
   they can refresh before mutation.
@@ -61,7 +65,7 @@ Login, session bootstrap, refresh, and action/session guards must preserve both:
 - Do not silently ignore backend 401/403 responses; map them to session
   invalidation or access-denied login notices.
 - Session or auth changes should run:
-  `yarn vitest run scripts/__tests__/admin-session-routes.test.ts scripts/__tests__/admin-session-invalidate.test.ts scripts/__tests__/admin-paths.test.ts scripts/__tests__/admin-login.test.ts scripts/__tests__/admin-session-schema.test.ts`
+  `yarn vitest run scripts/__tests__/admin-session-routes.test.ts scripts/__tests__/admin-session-refresh.test.ts scripts/__tests__/admin-two-factor-sign-in.test.ts scripts/__tests__/admin-session-invalidate.test.ts scripts/__tests__/admin-paths.test.ts scripts/__tests__/admin-login.test.ts scripts/__tests__/admin-session-schema.test.ts`
 - Also run `yarn tsc --noEmit` for shared session, route, or config type
   changes, and `yarn build` for deployment/origin behavior changes.
 

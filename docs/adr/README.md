@@ -21,9 +21,10 @@ ADR during startup.
 | --- | --- | --- | --- |
 | [0014](0014-source-layout-and-layer-boundaries.md) | Active | Source layout and layer boundaries | Adding or moving a file, a screen, a shared part, a route loader or a server action; a boundary lint error; where code named in an older ADR lives now. |
 | [0015](0015-library-adoption.md) | Active, amended by [0016](0016-content-security-and-session-end.md) | Library adoption | The API client or generator, env validation, URL params, tables, charts, the Markdown preview, the photo lightbox, forms, theme, or a dependency bump. |
-| [0016](0016-content-security-and-session-end.md) | Active | Content security policy, session secret, session end | The policy or its nonce, `src/proxy.ts`, a new script or image host, the session secret, or `/session/invalidate`. |
+| [0016](0016-content-security-and-session-end.md) | Active, amended by [0017](0017-two-factor-sign-in-and-session-refresh.md) | Content security policy, session secret, session end | The policy or its nonce, `src/proxy.ts`, a new script or image host, the session secret, or `/session/invalidate`. |
+| [0017](0017-two-factor-sign-in-and-session-refresh.md) | Active | Two-factor sign-in, session refresh | The sign-in steps, `/account-security`, the QR code, `/session/refresh`, what ends a session, or a 403 that asks for a code. |
 | [0001](0001-admin-app-ownership-and-runtime.md) | Active, amended by [0011](0011-operator-surfaces-users-comments-metrics-audit.md), [0013](0013-storage-overview.md), [0014](0014-source-layout-and-layer-boundaries.md) and [0016](0016-content-security-and-session-end.md) | Admin app ownership and runtime | Routes, layouts, metadata, env, deployment, headers, or ownership boundaries change. |
-| [0002](0002-admin-auth-session-boundary.md) | Active, amended by [0008](0008-backend-rbac-only-admin-login.md), [0014](0014-source-layout-and-layer-boundaries.md) and [0016](0016-content-security-and-session-end.md) | Auth and session boundary | Login, session cookie, refresh, invalidation, logout, or RBAC behavior changes. |
+| [0002](0002-admin-auth-session-boundary.md) | Active, amended by [0008](0008-backend-rbac-only-admin-login.md), [0014](0014-source-layout-and-layer-boundaries.md), [0016](0016-content-security-and-session-end.md) and [0017](0017-two-factor-sign-in-and-session-refresh.md) | Auth and session boundary | Login, session cookie, refresh, invalidation, logout, or RBAC behavior changes. |
 | [0008](0008-backend-rbac-only-admin-login.md) | Active | Backend-RBAC-only admin login | Login authorization, allow-list, session bootstrap, or admin access changes. |
 | [0003](0003-backend-contract-and-api-wrapper.md) | Superseded by [0007](0007-hand-written-api-types-and-service-layer.md) | Backend contract and API wrapper (old) | Historic — code generation approach replaced by ADR 0007. |
 | [0007](0007-hand-written-api-types-and-service-layer.md) | Historic: types and envelope parsing superseded by [0012](0012-generated-api-types-and-contract-v3.md); the service layer stays, now `src/lib/api/` on `openapi-fetch` ([0015](0015-library-adoption.md)) | Hand-written API types and service layer | Why the service layer is organized by domain. |
@@ -40,7 +41,8 @@ ADR during startup.
 
 - MomentBook Admin is a standalone Next.js admin-only app backed by the Nest API.
 - The app owns `/` (attention overview), `/reviews`, `/reports`, `/comments`,
-  `/users`, `/articles`, `/metrics`, `/storage`, `/audit-log`, `/login`, and the `/session*` routes only, at the root of the admin origin.
+  `/users`, `/articles`, `/metrics`, `/storage`, `/audit-log`,
+  `/account-security`, `/login`, and the `/session*` routes only, at the root of the admin origin.
 - Public journey consumption, public guides, SEO rendering, sitemaps,
   analytics, localized public chrome, marketing, recap, archive, and community
   UX belong to the public MomentBook web app.

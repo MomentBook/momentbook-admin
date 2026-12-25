@@ -20,6 +20,13 @@ export type AdminSession = z.infer<typeof adminSessionShape>;
  * which are kept as they are, so a cookie written before keeps reading. */
 export const adminSessionSchema = adminSessionShape.loose();
 
+/** When the cookie holding this session was written, in milliseconds; 0 when it
+ * does not say. */
+export function readStoredAt(session: AdminSession): number {
+  const { iat } = session as { iat?: unknown };
+  return typeof iat === "number" ? iat * 1000 : 0;
+}
+
 /**
  * The session for a token pair from the API. The access token's email and
  * name win over the owner's (the sign-in body, or the session being

@@ -182,6 +182,29 @@ describe("runAdminAction", () => {
     expect(result).toBe("REDIRECT:/login?next=%2Fcomments&error=admin_access_denied");
   });
 
+  it.each([
+    ["TWO_FACTOR_REQUIRED", "two_factor_required"],
+    ["TWO_FACTOR_ENROLLMENT_REQUIRED", "two_factor_enrollment_required"],
+  ])("asks for a new sign-in on 403 %s, even with a banner", async (errorCode, error) => {
+    signedIn();
+
+    await expect(
+      outcome(
+        runner.runAdminAction({
+          formData: form({ userId: "u-1", returnTo: "/users/u-1" }),
+          fallbackPath: "/users",
+          fields: userFields(),
+          onAccessDenied: "banner",
+          run: async () => {
+            throw new ApiError("Two-factor sign-in is required.", 403, errorCode);
+          },
+          failure: "failed",
+        }),
+      ),
+    ).resolves.toBe(`REDIRECT:/login?next=%2Fusers%2Fu-1&error=${error}`);
+    expect(clearAdminSession).toHaveBeenCalledWith(cookieStore);
+  });
+
   it("shows a banner on 403 when onAccessDenied is banner", async () => {
     signedIn();
 

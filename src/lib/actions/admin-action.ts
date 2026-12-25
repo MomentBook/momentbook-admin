@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isBackendApiError } from "@/lib/api/client";
 import { clearAdminSession, requireAdminActionSession } from "@/lib/auth/session";
+import { readSessionEnd } from "@/lib/auth/session-end";
 import type { AdminSession } from "@/lib/auth/session-schema";
 import { buildAdminLoginHref, sanitizeAdminPath, withAdminQuery } from "@/lib/navigation/paths";
 
@@ -46,7 +47,8 @@ export type AdminActionOptions<I> = {
   run: (input: I, session: AdminSession) => Promise<ActionOutcome>;
   /** The error code of a failed request. */
   failure: string;
-  /** What a 403 means. `sign-out` (default): this admin lost access, so the
+  /** What a 403 means, unless it asks for two-factor sign-in, which always
+   * signs out. `sign-out` (default): this admin lost access, so the
    * session ends. `banner`: the API refused the target (the users endpoints,
    * ADR 0011), which shows like any other refusal. */
   onAccessDenied?: "sign-out" | "banner";
@@ -145,14 +147,11 @@ export async function runAdminAction<I>(options: AdminActionOptions<I>): Promise
       return land({ query: failureQuery(options.failure, null) });
     }
 
-    if (error.statusCode === 401) {
-      await clearAdminSession(cookieStore);
-      return redirect(buildAdminLoginHref({ next: returnPath, error: "session_expired" }));
-    }
+    const ended = readSessionEnd(error);
 
-    if (error.statusCode === 403 && options.onAccessDenied !== "banner") {
+    if (ended && !(ended === "admin_access_denied" && options.onAccessDenied === "banner")) {
       await clearAdminSession(cookieStore);
-      return redirect(buildAdminLoginHref({ next: returnPath, error: "admin_access_denied" }));
+      return redirect(buildAdminLoginHref({ next: returnPath, error: ended }));
     }
 
     const mapped = options.onApiError?.(error, input);

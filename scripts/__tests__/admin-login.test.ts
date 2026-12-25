@@ -104,9 +104,10 @@ describe("loginAdminAction refusals", () => {
   });
 
   it.each([
-    [401, "Invalid password."],
+    [401, "Wrong email or password."],
     [403, "This account cannot access admin."],
-    [429, "Service unavailable."],
+    [429, "Too many attempts. Wait 15 minutes, then try again."],
+    [500, "Service unavailable."],
   ])("answers a %i with its sentence", async (status, error) => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ message: "refused" }), {

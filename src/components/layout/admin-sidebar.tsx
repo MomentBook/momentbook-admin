@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { CircleUser, LogOut } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -16,6 +16,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { logoutAdminAction } from "@/lib/auth/logout-action";
+import { ADMIN_ACCOUNT_SECURITY_PATH } from "@/lib/navigation/paths";
 import { ADMIN_NAV_ITEMS, type AdminNavKey } from "./admin-nav";
 
 type AdminSidebarProps = {
@@ -81,12 +82,21 @@ export function AdminSidebar({ active, badges, account }: AdminSidebarProps) {
 
       <SidebarFooter>
         <SidebarMenu>
+          {account ? (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={active === "account"}
+                tooltip="Account security"
+              >
+                <Link href={ADMIN_ACCOUNT_SECURITY_PATH} aria-label={`${account}, account security`}>
+                  <CircleUser />
+                  <span>{account}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ) : null}
           <SidebarMenuItem>
-            {account ? (
-              <div className="truncate px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-                {account}
-              </div>
-            ) : null}
             <form action={logoutAdminAction}>
               <SidebarMenuButton type="submit" tooltip="Sign out">
                 <LogOut />

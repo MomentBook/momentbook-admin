@@ -54,6 +54,18 @@ async function open(path: string, cookie?: string) {
   };
 }
 
+/** Opens `path` and follows it through our own refresh route, as a browser
+ * does, with the same cookie: nothing cleared it on the way. */
+async function follow(path: string, cookie: string) {
+  let answer = await open(path, cookie);
+
+  while (!answer.cleared && answer.location?.startsWith("https://admin.test/session/refresh")) {
+    answer = await open(answer.location.replace("https://admin.test", ""), cookie);
+  }
+
+  return answer;
+}
+
 async function ourLink(accessToken: string): Promise<string> {
   const { buildAdminSessionInvalidateHref } = await import("@/lib/navigation/paths");
   const { buildSessionEndProof } = await import("@/lib/auth/session-end-proof");
@@ -71,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
   vi.resetModules();
@@ -78,9 +91,15 @@ afterEach(() => {
 
 describe("ending a session by URL", () => {
   it("signs out when the link was made by our page for this session", async () => {
+    // Only the API's word ends a session (ADR 0017).
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ statusCode: 401, message: "over" }, { status: 401 })),
+    );
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.test");
     const cookie = await encrypted(session("access-1"));
 
-    await expect(open(await ourLink("access-1"), cookie)).resolves.toEqual({
+    await expect(follow(await ourLink("access-1"), cookie)).resolves.toEqual({
       location: "https://admin.test/login?next=%2Freviews&error=session_expired",
       cleared: true,
     });
