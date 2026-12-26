@@ -1,0 +1,52 @@
+# The admin's gate on every pull request to develop and every develop push:
+# `yarn verify`, then `yarn build`. It deploys nothing and holds no secret;
+# Vercel builds and deploys on its own.
+name: verify
+
+on:
+  pull_request:
+    branches: [develop]
+    # No check here reads a document.
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  push:
+    branches: [develop]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+# src/lib/env.ts checks these before a build. They are made up: no address
+# answers and the key opens nothing.
+env:
+  NEXT_PUBLIC_ADMIN_SITE_URL: https://admin.example.com
+  NEXT_PUBLIC_API_BASE_URL: https://api.example.com
+  NEXT_PUBLIC_PUBLIC_IMAGE_ORIGIN: https://images.example.com
+  NEXT_PUBLIC_APP_ENV: production
+  NEXT_PUBLIC_APP_IS_LOCAL: "false"
+  ADMIN_SESSION_SECRET: not-a-secret-only-long-enough-for-the-check
+
+jobs:
+  verify:
+    name: yarn verify && yarn build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Yarn comes from .yarn/releases (yarnPath); Corepack starts it. It is on
+      # before setup-node, which asks Yarn where its cache is.
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn verify
+      - run: yarn build

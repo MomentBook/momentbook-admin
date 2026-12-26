@@ -81,6 +81,9 @@ yarn verify   # typecheck + lint (with the layer rule) + test
 yarn build    # also validates the environment (src/lib/env.ts)
 ```
 
+GitHub Actions runs both on every develop push and on pull requests to
+develop (`.github/workflows/verify.yml`).
+
 Source layout, layers and conventions: `AGENTS.md` and
 `docs/adr/0014-source-layout-and-layer-boundaries.md`. Libraries in use and
 why: `docs/adr/0015-library-adoption.md`.
