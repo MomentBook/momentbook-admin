@@ -1,20 +1,18 @@
-# The admin's gate on every pull request to develop and every develop push:
-# `yarn verify`, then `yarn build`. It deploys nothing and holds no secret;
-# Vercel builds and deploys on its own.
+# The admin's gate on pull requests to develop and on develop pushes, except
+# those that change only docs/: `yarn verify`, then `yarn build`. It deploys
+# nothing and holds no secret; Vercel builds and deploys on its own.
 name: verify
 
 on:
   pull_request:
     branches: [develop]
-    # No check here reads a document.
+    # No check reads docs/. Tailwind does read the Markdown at the root.
     paths-ignore:
       - "docs/**"
-      - "**.md"
   push:
     branches: [develop]
     paths-ignore:
       - "docs/**"
-      - "**.md"
 
 permissions:
   contents: read
@@ -23,7 +21,7 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-# src/lib/env.ts checks these before a build. They are made up: no address
+# src/lib/env.ts checks these when Next loads its config. They are made up: no address
 # answers and the key opens nothing.
 env:
   NEXT_PUBLIC_ADMIN_SITE_URL: https://admin.example.com

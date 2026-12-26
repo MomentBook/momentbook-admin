@@ -24,8 +24,9 @@ not taken (ADR 0015). Auth: Nest API role/RBAC-backed, encrypted
   `yarn lint` (with the layer rule) → `yarn test` (`vitest run`). Gate before
   done: `yarn verify && yarn build`.
 - `.github/workflows/verify.yml` runs the same two on develop pushes and on
-  pull requests to develop, on the Node in `.nvmrc`, with made-up addresses
-  and no secret. It deploys nothing: Vercel does.
+  pull requests to develop, unless only `docs/` changed, on the Node in
+  `.nvmrc`, with made-up addresses and no secret. It deploys nothing: Vercel
+  does.
 - `yarn build` validates the environment (`src/lib/env.ts`): a missing
   `ADMIN_SESSION_SECRET` or one under 32 characters, or an http admin or API
   URL in a production build that is not local, fails it. Tests run with `SKIP_ENV_VALIDATION=true`.
