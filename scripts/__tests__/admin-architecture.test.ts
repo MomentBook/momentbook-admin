@@ -146,5 +146,6 @@ describe("the tests", () => {
     expect(problems).toEqual([]);
     // A reader that finds no mock would pass on nothing.
     expect(checked).toBeGreaterThan(0);
-  });
+    // It parses every test and what it loads: over the default 5 s on a busy machine.
+  }, 30_000);
 });
