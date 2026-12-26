@@ -19,6 +19,25 @@ type SourceModule = {
 
 const modules = new Map<string, SourceModule>();
 
+/** `import type`, and an import or re-export whose every name says `type`. */
+function isTypeOnly(node: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
+  const clause = ts.isImportDeclaration(node) ? node.importClause : node;
+  if (!clause) return false;
+  if (clause.isTypeOnly) return true;
+
+  const names = ts.isImportClause(clause)
+    ? clause.name
+      ? undefined
+      : clause.namedBindings
+    : clause.exportClause;
+  return (
+    names !== undefined &&
+    (ts.isNamedImports(names) || ts.isNamedExports(names)) &&
+    names.elements.length > 0 &&
+    names.elements.every((name) => name.isTypeOnly)
+  );
+}
+
 function readModule(file: string): SourceModule {
   const known = modules.get(file);
   if (known) return known;
@@ -26,22 +45,25 @@ function readModule(file: string): SourceModule {
   const found: SourceModule = { imports: [], mocks: [] };
   const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
 
-  const visit = (node: ts.Node) => {
+  const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      const typeOnly = ts.isImportDeclaration(node)
-        ? node.importClause?.isTypeOnly
-        : node.isTypeOnly;
-      if (!typeOnly && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      if (!isTypeOnly(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
         found.imports.push(node.moduleSpecifier.text);
       }
     } else if (ts.isCallExpression(node)) {
-      const [target] = node.arguments;
-      if (target && ts.isStringLiteralLike(target)) {
-        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-          found.imports.push(target.text);
-        } else if (/^vi\.(?:mock|doMock)$/.test(node.expression.getText(source))) {
-          found.mocks.push(target.text);
-        }
+      const [target, ...rest] = node.arguments;
+      if (/^vi\.(?:mock|doMock)$/.test(node.expression.getText(source))) {
+        // `vi.mock(import("@/x"))` names the module; it does not load it.
+        const named = target && ts.isCallExpression(target) ? target.arguments[0] : target;
+        found.mocks.push(named && ts.isStringLiteralLike(named) ? named.text : node.getText(source));
+        return rest.forEach(visit);
+      }
+      if (
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        target &&
+        ts.isStringLiteralLike(target)
+      ) {
+        found.imports.push(target.text);
       }
     }
     ts.forEachChild(node, visit);
@@ -71,7 +93,9 @@ function resolve(fromFile: string, specifier: string): string | null {
 }
 
 /** Every file and package the test loads. A mocked module is reached but
- * never run, so what only it imports is not. */
+ * taken as never run, so what only it imports is not: a mock that keeps part
+ * of the real module, with one of its own imports mocked too, would need more
+ * than this. */
 function reach(testFile: string, mocked: ReadonlySet<string | null>): Set<string> {
   const reached = new Set<string>();
   // The test's own import of a module it mocks says nothing about its code.
@@ -99,7 +123,11 @@ describe("the tests", () => {
     const problems: string[] = [];
     let checked = 0;
 
-    for (const name of fs.readdirSync(TESTS).filter((file) => /\.test\.tsx?$/.test(file))) {
+    const testFiles = fs
+      .readdirSync(TESTS, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.test\.tsx?$/.test(file));
+
+    for (const name of testFiles) {
       const file = path.join(TESTS, name);
       const { mocks } = readModule(file);
       const targets = mocks.map((specifier) => resolve(file, specifier));

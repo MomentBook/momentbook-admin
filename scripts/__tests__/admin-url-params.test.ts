@@ -143,6 +143,14 @@ describe("reports params", () => {
     expect(buildAdminReportsHref({ page: 2, status: "PENDING", reason: null })).toBe(
       "/reports?page=2&status=PENDING",
     );
+    expect(
+      buildAdminReportsHref({
+        page: 2,
+        status: "PENDING",
+        targetType: "PUBLISHED_JOURNEY",
+        reason: "SPAM",
+      }),
+    ).toBe("/reports?page=2&status=PENDING&targetType=PUBLISHED_JOURNEY&reason=SPAM");
     expect(buildAdminReportsHref({ page: 1, reason: "HARASSMENT", targetId: " journey-1 " })).toBe(
       "/reports?reason=HARASSMENT&targetId=journey-1",
     );
