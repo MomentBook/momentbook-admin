@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFetchCall } from "./helpers/fetch-call";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
   ENV: { API_BASE_URL: "https://api.test" },
 }));

@@ -1,40 +1,24 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  cookieStore,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
 // Expected URLs are the ones the existing action tests pin
 // (admin-actions, admin-user-actions, admin-comments): every action that
 // moves onto the runner must keep producing them.
 
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookieStore = { name: "cookie-store" };
-const cookies = vi.fn(async () => cookieStore);
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
-
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
-// The action tests mock the client with this one export, so it is the only
-// one the runner may read.
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-    public readonly errorCode?: string,
-  ) {
-    super(message);
-  }
-}
 
 type Runner = typeof import("@/lib/actions/admin-action");
 let runner: Runner;
@@ -46,30 +30,6 @@ beforeAll(async () => {
 afterEach(() => {
   vi.clearAllMocks();
 });
-
-function form(fields: Record<string, string>): FormData {
-  const formData = new FormData();
-
-  for (const [key, value] of Object.entries(fields)) {
-    formData.set(key, value);
-  }
-
-  return formData;
-}
-
-function signedIn() {
-  requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-}
-
-async function outcome(action: Promise<never>): Promise<string> {
-  try {
-    await action;
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
-}
 
 function userFields() {
   return z.object({ userId: runner.requiredText("missing_user_id") });
@@ -92,7 +52,7 @@ describe("runAdminAction", () => {
       query: { mutation: "sessions_revoked", revokedSessions: "1" },
     }));
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: " u-1 " }),
         fallbackPath: "/users",
@@ -110,7 +70,7 @@ describe("runAdminAction", () => {
   it("clears the flash keys the return path already carries", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({
           returnTo: "/comments?status=hidden&error=comment_update_failed&message=Old",
@@ -129,7 +89,7 @@ describe("runAdminAction", () => {
   it("falls back when returnTo is not an admin path", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "https://evil.example/comments", commentId: "c-1" }),
         fallbackPath: "/comments",
@@ -146,7 +106,7 @@ describe("runAdminAction", () => {
   it("clears the session and goes to login on 401", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: "u-1" }),
         fallbackPath: "/users",
@@ -154,7 +114,7 @@ describe("runAdminAction", () => {
         failure: "sessions_revoke_failed",
         onAccessDenied: "banner",
         run: async () => {
-          throw new ApiError("Unauthorized", 401);
+          throw new BackendApiError("Unauthorized", 401);
         },
       }),
     );
@@ -166,14 +126,14 @@ describe("runAdminAction", () => {
   it("signs out on 403 by default", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/comments", commentId: "c-1" }),
         fallbackPath: "/comments",
         fields: z.object({ commentId: runner.requiredText("comment_update_failed") }),
         failure: "comment_update_failed",
         run: async () => {
-          throw new ApiError("Forbidden resource.", 403);
+          throw new BackendApiError("Forbidden resource.", 403);
         },
       }),
     );
@@ -189,14 +149,14 @@ describe("runAdminAction", () => {
     signedIn();
 
     await expect(
-      outcome(
+      landing(
         runner.runAdminAction({
           formData: form({ userId: "u-1", returnTo: "/users/u-1" }),
           fallbackPath: "/users",
           fields: userFields(),
           onAccessDenied: "banner",
           run: async () => {
-            throw new ApiError("Two-factor sign-in is required.", 403, errorCode);
+            throw new BackendApiError("Two-factor sign-in is required.", 403, errorCode);
           },
           failure: "failed",
         }),
@@ -208,7 +168,7 @@ describe("runAdminAction", () => {
   it("shows a banner on 403 when onAccessDenied is banner", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: "u-1" }),
         fallbackPath: "/users",
@@ -216,7 +176,7 @@ describe("runAdminAction", () => {
         failure: "sessions_revoke_failed",
         onAccessDenied: "banner",
         run: async () => {
-          throw new ApiError("Cannot sign out an admin account.", 403);
+          throw new BackendApiError("Cannot sign out an admin account.", 403);
         },
       }),
     );
@@ -230,7 +190,7 @@ describe("runAdminAction", () => {
   it("carries the backend message on other errors", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: "u-1" }),
         fallbackPath: "/users",
@@ -238,7 +198,7 @@ describe("runAdminAction", () => {
         failure: "sessions_revoke_failed",
         onAccessDenied: "banner",
         run: async () => {
-          throw new ApiError("Account is deleted.", 409);
+          throw new BackendApiError("Account is deleted.", 409);
         },
       }),
     );
@@ -252,7 +212,7 @@ describe("runAdminAction", () => {
   it("maps an API errorCode through onApiError", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/reviews/public-123", targetPublicId: "public-123" }),
         fallbackPath: "/reviews",
@@ -265,7 +225,7 @@ describe("runAdminAction", () => {
             ? { query: { error: "review_state_conflict" } }
             : undefined,
         run: async () => {
-          throw new ApiError("Republished", 400, "REVIEW_STATE_CONFLICT");
+          throw new BackendApiError("Republished", 400, "REVIEW_STATE_CONFLICT");
         },
       }),
     );
@@ -278,7 +238,7 @@ describe("runAdminAction", () => {
   it("leaves the API message out when showApiMessage is false", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/reviews/public-123", targetPublicId: "public-123" }),
         fallbackPath: "/reviews",
@@ -287,7 +247,7 @@ describe("runAdminAction", () => {
         failure: "review_requeue_failed",
         showApiMessage: false,
         run: async () => {
-          throw new ApiError("Bad gateway", 502);
+          throw new BackendApiError("Bad gateway", 502);
         },
       }),
     );
@@ -300,7 +260,7 @@ describe("runAdminAction", () => {
   it("sends a mapped outcome to another page", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: "u-1" }),
         fallbackPath: "/users",
@@ -312,7 +272,7 @@ describe("runAdminAction", () => {
             ? { path: "/users", query: { error: "user_not_found" } }
             : undefined,
         run: async () => {
-          throw new ApiError("User not found", 404);
+          throw new BackendApiError("User not found", 404);
         },
       }),
     );
@@ -323,7 +283,7 @@ describe("runAdminAction", () => {
   it("lands on the success outcome's own path", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/reviews/public-123", targetPublicId: "public-123" }),
         fallbackPath: "/reviews",
@@ -349,7 +309,7 @@ describe("runAdminAction", () => {
   it("an unexpected failure is a banner without a message", async () => {
     signedIn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: "u-1" }),
         fallbackPath: "/users",
@@ -368,7 +328,7 @@ describe("runAdminAction", () => {
   it("redirects with the field's error code when fields fail, before the session", async () => {
     const run = vi.fn();
 
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1", userId: " " }),
         fallbackPath: "/users",
@@ -384,7 +344,7 @@ describe("runAdminAction", () => {
   });
 
   it("adds the message an input error carries", async () => {
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/reports/r-1", userId: "" }),
         fallbackPath: "/reports",
@@ -401,7 +361,7 @@ describe("runAdminAction", () => {
   });
 
   it("redirects with error=invalid_input when an issue has no error code", async () => {
-    const result = await outcome(
+    const result = await landing(
       runner.runAdminAction({
         formData: form({ returnTo: "/users/u-1" }),
         fallbackPath: "/users",
@@ -422,7 +382,7 @@ describe("runAdminAction", () => {
     formData.set("reason", new File(["x"], "reason.txt"));
     const run = vi.fn(async () => ({ query: { mutation: "sessions_revoked" } }));
 
-    await outcome(
+    await landing(
       runner.runAdminAction({
         formData,
         fallbackPath: "/users",

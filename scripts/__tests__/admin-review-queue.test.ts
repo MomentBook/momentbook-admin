@@ -2,19 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createAdminJourneyItem,
   createAdminJourneysPage,
-  isTestBackendApiError,
-  TestBackendApiError,
 } from "../__fixtures__/admin-journeys";
-
-vi.mock("server-only", () => ({}));
 
 const listPublishedJourneys = vi.fn();
 const getPublishedJourneyDetail = vi.fn();
 
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: TestBackendApiError,
-  isBackendApiError: isTestBackendApiError,
-}));
 vi.mock("@/lib/api/journeys", () => ({ listPublishedJourneys, getPublishedJourneyDetail }));
 
 const counts = {
@@ -31,42 +23,12 @@ async function loadModule() {
   return import("@/features/reviews/queue-loader");
 }
 
-/** The queue and detail pages read `?status=` and `?page=` through these
- * loaders; each helper reads one value the way the page does. */
-async function loadParsers() {
-  const { loadReviewDetailParams, loadReviewQueueParams } = await import(
-    "@/lib/navigation/review-routes"
-  );
-  const query = (key: string, value: string | null) => (value === null ? {} : { [key]: value });
-
-  return {
-    parseReviewQueueContext: (value: string | null) =>
-      loadReviewDetailParams(query("status", value)).status,
-    parseReviewQueueTab: (value: string | null) =>
-      loadReviewQueueParams(query("status", value)).status,
-    parseReviewQueuePage: (value: string | null) =>
-      loadReviewQueueParams(query("page", value)).page,
-  };
-}
-
 afterEach(() => {
   vi.clearAllMocks();
   vi.resetModules();
 });
 
 describe("review queue tabs", () => {
-  it("queue context needs an explicit valid status", async () => {
-    const { parseReviewQueueContext } = await loadParsers();
-
-    // A detail link from outside the queue (e.g. report detail) has no status,
-    // so a decision there must not auto-advance.
-    expect(parseReviewQueueContext(null)).toBeNull();
-    expect(parseReviewQueueContext("")).toBeNull();
-    expect(parseReviewQueueContext("garbage")).toBeNull();
-    expect(parseReviewQueueContext("pending")).toBe("pending");
-    expect(parseReviewQueueContext("all")).toBe("all");
-  });
-
   it("maps every tab to its API filter", async () => {
     const { reviewQueueTabFilter } = await loadModule();
     const { REVIEW_QUEUE_TABS } = await import("@/lib/navigation/review-routes");
@@ -82,27 +44,6 @@ describe("review queue tabs", () => {
     for (const tab of REVIEW_QUEUE_TABS) {
       expect(reviewQueueTabFilter(tab)).toEqual(expected[tab]);
     }
-  });
-
-  it("parseReviewQueueTab defaults to pending", async () => {
-    const { parseReviewQueueTab } = await loadParsers();
-
-    expect(parseReviewQueueTab(null)).toBe("pending");
-    expect(parseReviewQueueTab("garbage")).toBe("pending");
-    expect(parseReviewQueueTab("all")).toBe("all");
-    expect(parseReviewQueueTab("translation")).toBe("translation");
-  });
-
-  it("parseReviewQueuePage clamps", async () => {
-    const { parseReviewQueuePage } = await loadParsers();
-
-    expect(parseReviewQueuePage(null)).toBe(1);
-    expect(parseReviewQueuePage("0")).toBe(1);
-    expect(parseReviewQueuePage("-3")).toBe(1);
-    expect(parseReviewQueuePage("2.5")).toBe(1);
-    expect(parseReviewQueuePage("abc")).toBe(1);
-    expect(parseReviewQueuePage("999999")).toBe(100000);
-    expect(parseReviewQueuePage("7")).toBe(7);
   });
 });
 

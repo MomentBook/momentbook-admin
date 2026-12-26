@@ -1,5 +1,6 @@
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
 
 const loadWorkspacePage = vi.fn();
 const WorkspaceShell = vi.fn();
@@ -8,22 +9,6 @@ const WorkspaceError = vi.fn();
 vi.mock("@/lib/workspace/load-workspace-page", () => ({ loadWorkspacePage }));
 vi.mock("@/components/layout/workspace-shell", () => ({ WorkspaceShell }));
 vi.mock("@/components/layout/workspace-error", () => ({ WorkspaceError }));
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-  }
-}
 
 const COUNTS = { pendingReviews: 3, openReports: 1, hiddenComments: 0, bannedUsers: 0 };
 const SESSION = { accessToken: "token", email: "admin@example.com" };
@@ -69,7 +54,7 @@ describe("renderWorkspacePage", () => {
   });
 
   it("renders an API failure inside the shell", async () => {
-    loadWorkspacePage.mockRejectedValue(new ApiError("Service unavailable", 503));
+    loadWorkspacePage.mockRejectedValue(new BackendApiError("Service unavailable", 503));
     const { renderWorkspacePage } = await import("@/components/layout/workspace-page");
 
     const element = asElement(

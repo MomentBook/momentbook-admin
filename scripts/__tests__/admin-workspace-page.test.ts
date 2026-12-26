@@ -1,25 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  isTestBackendApiError,
-  TestBackendApiError,
-} from "../__fixtures__/admin-journeys";
+import { BackendApiError } from "@/lib/api/client";
+import { cookies, redirect, requireAdminApiSession, signedIn } from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-const requireAdminApiSession = vi.fn();
 const loadAttentionCounts = vi.fn();
 const loadAdminOverview = vi.fn();
 
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/headers", () => ({ cookies }));
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: TestBackendApiError,
-  isBackendApiError: isTestBackendApiError,
-}));
 vi.mock("@/lib/auth/session", () => ({ requireAdminApiSession }));
 vi.mock("@/lib/workspace/attention", () => ({ loadAttentionCounts }));
 vi.mock("@/features/overview/loader", () => ({ loadAdminOverview }));
@@ -60,8 +47,7 @@ describe("AdminIndexPage", () => {
 
 describe("loadWorkspacePage", () => {
   it("loadWorkspacePage maps 401 to session invalidate", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminApiSession.mockResolvedValue({ accessToken: "t" });
+    signedIn({ accessToken: "t" });
     loadAttentionCounts.mockResolvedValue(counts);
     const { loadWorkspacePage } = await import("@/lib/workspace/load-workspace-page");
 
@@ -69,7 +55,7 @@ describe("loadWorkspacePage", () => {
       loadWorkspacePage({
         returnTo: "/reviews?status=approved",
         load: async () => {
-          throw new TestBackendApiError("expired", 401);
+          throw new BackendApiError("expired", 401);
         },
       }),
     ).rejects.toThrow(
@@ -78,8 +64,7 @@ describe("loadWorkspacePage", () => {
   });
 
   it("loadWorkspacePage asks for a sign-in with a code when the account turned it on", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminApiSession.mockResolvedValue({ accessToken: "t" });
+    signedIn({ accessToken: "t" });
     loadAttentionCounts.mockResolvedValue(counts);
     const { loadWorkspacePage } = await import("@/lib/workspace/load-workspace-page");
 
@@ -87,7 +72,7 @@ describe("loadWorkspacePage", () => {
       loadWorkspacePage({
         returnTo: "/reviews",
         load: async () => {
-          throw Object.assign(new TestBackendApiError("refused", 403), {
+          throw Object.assign(new BackendApiError("refused", 403), {
             errorCode: "TWO_FACTOR_REQUIRED",
           });
         },
@@ -98,9 +83,8 @@ describe("loadWorkspacePage", () => {
   });
 
   it("loadWorkspacePage maps a 403 from the counts to access denied", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminApiSession.mockResolvedValue({ accessToken: "t" });
-    loadAttentionCounts.mockRejectedValue(new TestBackendApiError("denied", 403));
+    signedIn({ accessToken: "t" });
+    loadAttentionCounts.mockRejectedValue(new BackendApiError("denied", 403));
     const { loadWorkspacePage } = await import("@/lib/workspace/load-workspace-page");
 
     await expect(
@@ -109,9 +93,8 @@ describe("loadWorkspacePage", () => {
   });
 
   it("loadWorkspacePage passes the counts to the page loader", async () => {
-    cookies.mockResolvedValue(new Map());
     const session = { accessToken: "t", email: "admin@example.com" };
-    requireAdminApiSession.mockResolvedValue(session);
+    signedIn(session);
     loadAttentionCounts.mockResolvedValue(counts);
     const { loadWorkspacePage } = await import("@/lib/workspace/load-workspace-page");
 

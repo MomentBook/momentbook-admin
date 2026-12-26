@@ -1,78 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
-const updateAdminReport = vi.fn();
 const updateAdminUserStatus = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  redirect,
-}));
-
-vi.mock("next/headers", () => ({
-  cookies,
-}));
-
-vi.mock("@/lib/auth/session", () => ({
-  clearAdminSession,
-  requireAdminActionSession,
-}));
-
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
-vi.mock("@/lib/api/reports", () => ({
-  updateAdminReport,
-}));
-
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
 vi.mock("@/lib/api/users", () => ({
   updateAdminUserStatus,
 }));
 
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-    public readonly errorCode?: string,
-  ) {
-    super(message);
-  }
-}
-
 function userStatusForm(fields: Record<string, string>) {
-  const formData = new FormData();
-  formData.set("returnTo", "/reports/report-1");
-  formData.set("userId", "u1");
-
-  for (const [key, value] of Object.entries(fields)) {
-    formData.set(key, value);
-  }
-
-  return formData;
+  return form({ returnTo: "/reports/report-1", userId: "u1", ...fields });
 }
 
 async function runUserStatusAction(formData: FormData): Promise<string> {
   const { updateAdminUserStatusAction } = await import("@/entities/user/status-action");
-
-  try {
-    await updateAdminUserStatusAction(formData);
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
+  return landing(updateAdminUserStatusAction(formData));
 }
 
 describe("updateAdminUserStatusAction", () => {
@@ -81,8 +34,7 @@ describe("updateAdminUserStatusAction", () => {
   });
 
   it("user status success uses the API result status", async () => {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
+    signedIn();
     updateAdminUserStatus.mockResolvedValue({ userId: "u1", status: "INACTIVE" });
 
     const result = await runUserStatusAction(userStatusForm({ status: "active" }));
@@ -98,10 +50,9 @@ describe("updateAdminUserStatusAction", () => {
   });
 
   it("admin target 403 is a banner, not a logout", async () => {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
+    signedIn();
     updateAdminUserStatus.mockRejectedValue(
-      new ApiError("Cannot change the status of an admin account.", 403),
+      new BackendApiError("Cannot change the status of an admin account.", 403),
     );
 
     const result = await runUserStatusAction(userStatusForm({ status: "banned" }));
@@ -113,8 +64,7 @@ describe("updateAdminUserStatusAction", () => {
   });
 
   it("passes the report the decision answers", async () => {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
+    signedIn();
     updateAdminUserStatus.mockResolvedValue({ userId: "u1", status: "BANNED" });
 
     await runUserStatusAction(userStatusForm({ status: "banned", reportId: "r-1" }));
@@ -124,8 +74,7 @@ describe("updateAdminUserStatusAction", () => {
   });
 
   it("an empty reportId leaves the key out", async () => {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
+    signedIn();
     updateAdminUserStatus.mockResolvedValue({ userId: "u1", status: "BANNED" });
 
     await runUserStatusAction(userStatusForm({ status: "banned", reportId: " " }));
@@ -135,10 +84,9 @@ describe("updateAdminUserStatusAction", () => {
   });
 
   it("deleted account 409 is a banner", async () => {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
+    signedIn();
     updateAdminUserStatus.mockRejectedValue(
-      new ApiError("Deleted accounts cannot change status.", 409),
+      new BackendApiError("Deleted accounts cannot change status.", 409),
     );
 
     const result = await runUserStatusAction(userStatusForm({ status: "banned" }));

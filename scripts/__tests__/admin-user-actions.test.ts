@@ -1,85 +1,39 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
 const revokeAdminUserSessions = vi.fn();
 const updateAdminUserStorageAllowance = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  redirect,
-}));
-
-vi.mock("next/headers", () => ({
-  cookies,
-}));
-
-vi.mock("@/lib/auth/session", () => ({
-  clearAdminSession,
-  requireAdminActionSession,
-}));
-
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
 vi.mock("@/lib/api/users", () => ({
   revokeAdminUserSessions,
   updateAdminUserStorageAllowance,
 }));
 
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-  }
-}
-
 function revokeForm(fields: Record<string, string> = {}) {
-  const formData = new FormData();
-  formData.set("returnTo", "/users/u-1");
-  formData.set("userId", "u-1");
-
-  for (const [key, value] of Object.entries(fields)) {
-    formData.set(key, value);
-  }
-
-  return formData;
+  return form({ returnTo: "/users/u-1", userId: "u-1", ...fields });
 }
 
 async function runRevokeAction(formData: FormData): Promise<string> {
   const { revokeAdminUserSessionsAction } = await import("@/features/users/actions");
-
-  try {
-    await revokeAdminUserSessionsAction(formData);
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
+  return landing(revokeAdminUserSessionsAction(formData));
 }
 
 describe("revokeAdminUserSessionsAction", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
-
-  function signedIn() {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-  }
 
   it("success reports how many sessions ended", async () => {
     signedIn();
@@ -112,7 +66,7 @@ describe("revokeAdminUserSessionsAction", () => {
   it("self or admin target 403 is a banner, not a logout", async () => {
     signedIn();
     revokeAdminUserSessions.mockRejectedValue(
-      new ApiError("Cannot sign out an admin account.", 403),
+      new BackendApiError("Cannot sign out an admin account.", 403),
     );
 
     const result = await runRevokeAction(revokeForm());
@@ -125,7 +79,7 @@ describe("revokeAdminUserSessionsAction", () => {
 
   it("401 clears the session and goes to login", async () => {
     signedIn();
-    revokeAdminUserSessions.mockRejectedValue(new ApiError("Unauthorized", 401));
+    revokeAdminUserSessions.mockRejectedValue(new BackendApiError("Unauthorized", 401));
 
     const result = await runRevokeAction(revokeForm());
 
@@ -135,7 +89,7 @@ describe("revokeAdminUserSessionsAction", () => {
 
   it("404 goes to the directory with user_not_found", async () => {
     signedIn();
-    revokeAdminUserSessions.mockRejectedValue(new ApiError("User not found", 404));
+    revokeAdminUserSessions.mockRejectedValue(new BackendApiError("User not found", 404));
 
     const result = await runRevokeAction(revokeForm());
 
@@ -144,7 +98,7 @@ describe("revokeAdminUserSessionsAction", () => {
 
   it("deleted account 409 is a banner", async () => {
     signedIn();
-    revokeAdminUserSessions.mockRejectedValue(new ApiError("Account is deleted.", 409));
+    revokeAdminUserSessions.mockRejectedValue(new BackendApiError("Account is deleted.", 409));
 
     const result = await runRevokeAction(revokeForm());
 
@@ -156,10 +110,8 @@ describe("revokeAdminUserSessionsAction", () => {
 
   it("a missing userId never reaches the API", async () => {
     signedIn();
-    const formData = revokeForm();
-    formData.set("userId", " ");
 
-    const result = await runRevokeAction(formData);
+    const result = await runRevokeAction(revokeForm({ userId: " " }));
 
     expect(revokeAdminUserSessions).not.toHaveBeenCalled();
     expect(result).toBe("REDIRECT:/users/u-1?error=missing_user_id");
@@ -171,25 +123,13 @@ describe("updateAdminUserStorageAllowanceAction", () => {
     vi.clearAllMocks();
   });
 
-  function signedIn() {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-  }
-
   function allowanceForm(fields: Record<string, string> = {}) {
     return revokeForm({ intent: "set", amount: "5", reason: "Support ticket 12", ...fields });
   }
 
   async function run(formData: FormData): Promise<string> {
     const { updateAdminUserStorageAllowanceAction } = await import("@/features/users/actions");
-
-    try {
-      await updateAdminUserStorageAllowanceAction(formData);
-    } catch (error) {
-      return (error as Error).message;
-    }
-
-    throw new Error("expected a redirect");
+    return landing(updateAdminUserStorageAllowanceAction(formData));
   }
 
   async function rejected(fields: Record<string, string>, error: string) {
@@ -297,7 +237,7 @@ describe("updateAdminUserStorageAllowanceAction", () => {
 
   it("401 clears the session and goes to login", async () => {
     signedIn();
-    updateAdminUserStorageAllowance.mockRejectedValue(new ApiError("Unauthorized", 401));
+    updateAdminUserStorageAllowance.mockRejectedValue(new BackendApiError("Unauthorized", 401));
 
     const result = await run(allowanceForm());
 
@@ -307,7 +247,7 @@ describe("updateAdminUserStorageAllowanceAction", () => {
 
   it("404 goes to the directory with user_not_found", async () => {
     signedIn();
-    updateAdminUserStorageAllowance.mockRejectedValue(new ApiError("User not found", 404));
+    updateAdminUserStorageAllowance.mockRejectedValue(new BackendApiError("User not found", 404));
 
     expect(await run(allowanceForm())).toBe("REDIRECT:/users?error=user_not_found");
   });
@@ -317,7 +257,7 @@ describe("updateAdminUserStorageAllowanceAction", () => {
     [403, "Forbidden resource."],
   ])("%i is a banner with the API message, not a logout", async (status, message) => {
     signedIn();
-    updateAdminUserStorageAllowance.mockRejectedValue(new ApiError(message, status));
+    updateAdminUserStorageAllowance.mockRejectedValue(new BackendApiError(message, status));
 
     expect(await run(allowanceForm())).toBe(
       `REDIRECT:/users/u-1?error=allowance_update_failed&message=${message.replaceAll(" ", "+")}`,

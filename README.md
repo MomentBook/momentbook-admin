@@ -77,7 +77,7 @@ The Nest API must allow the production admin origin and selected Vercel preview 
 ## Verification
 
 ```bash
-yarn verify   # mock paths + typecheck + lint (with the layer rule) + test
+yarn verify   # typecheck + lint (with the layer rule) + test
 yarn build    # also validates the environment (src/lib/env.ts)
 ```
 

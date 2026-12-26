@@ -18,14 +18,6 @@ vi.mock("@/lib/api/reports", () => ({
   getAdminReportStats: vi.fn(),
 }));
 vi.mock("@/features/reports/actions", () => ({ updateAdminReportAction: vi.fn() }));
-vi.mock("@/entities/user/status-action", () => ({ updateUserStatusAction: vi.fn() }));
-vi.mock("@/lib/api/client", async () => {
-  const fixtures = await import("../__fixtures__/admin-journeys");
-  return {
-    BackendApiError: fixtures.TestBackendApiError,
-    isBackendApiError: fixtures.isTestBackendApiError,
-  };
-});
 // The page without its session and shell: what it loads, then what it renders.
 vi.mock("@/components/layout/workspace-page", () => ({
   renderWorkspacePage: async <T,>(options: {

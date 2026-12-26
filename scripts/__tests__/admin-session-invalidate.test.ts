@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cookies, skipWaits } from "./helpers/admin-request";
 
-const mocks = vi.hoisted(() => ({ cookies: vi.fn() }));
-
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
+vi.mock("next/headers", () => ({ cookies }));
 
 const COOKIE = "momentbook_admin_session";
 const HOUR_MS = 3_600_000;
@@ -42,7 +41,7 @@ async function encrypted(stored: ReturnType<typeof session>): Promise<string> {
 
 async function open(path: string, cookie?: string) {
   const store = createCookieStore(cookie);
-  mocks.cookies.mockResolvedValue(store);
+  cookies.mockResolvedValue(store);
   const route = path.startsWith("/session/refresh")
     ? await import("@/app/session/refresh/route")
     : await import("@/app/session/invalidate/route");
@@ -80,6 +79,7 @@ async function ourLink(accessToken: string): Promise<string> {
 beforeEach(() => {
   vi.stubEnv("ADMIN_SESSION_SECRET", "test-session-secret-of-32-characters");
   vi.stubEnv("NEXT_PUBLIC_ADMIN_SITE_URL", "https://admin.test");
+  skipWaits();
 });
 
 afterEach(() => {

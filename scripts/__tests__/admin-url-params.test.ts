@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { resolveFlash, type FlashMessages, type FlashQuery } from "@/lib/navigation/flash";
 import { createAdminSerializer, loadFlashParams } from "@/lib/navigation/params";
 import { buildAdminSessionRefreshHref, sanitizeAdminPath } from "@/lib/navigation/paths";
-import { buildAdminReportsHref, loadReportsParams } from "@/lib/navigation/report-routes";
+import {
+  buildAdminReportDetailHref,
+  buildAdminReportsHref,
+  loadReportsParams,
+} from "@/lib/navigation/report-routes";
 import {
   buildAdminReviewDetailHref,
   buildAdminReviewQueueHref,
@@ -43,6 +47,7 @@ describe("review queue params", () => {
   });
 
   it("serializes the pending tab and page 1 away", () => {
+    expect(buildAdminReviewQueueHref()).toBe("/reviews");
     expect(buildAdminReviewQueueHref({ status: "pending", page: 1, userId: null })).toBe("/reviews");
     expect(buildAdminReviewQueueHref({ status: "approved", page: 2 })).toBe(
       "/reviews?status=approved&page=2",
@@ -57,24 +62,53 @@ describe("review queue params", () => {
     ).toBe("/reviews?status=all&userId=u1&page=2&error=review_target_not_found");
   });
 
+  it("takes a page as text, and leaves out an entry without a value", () => {
+    expect(
+      buildAdminReviewQueueHref({
+        page: "3",
+        entries: { targetPublicId: "p1", mutation: "review_updated", error: null },
+      }),
+    ).toBe("/reviews?page=3&targetPublicId=p1&mutation=review_updated");
+  });
+
   it("names the detail's queue context only when the URL does", () => {
+    // A detail opened from outside the queue has no status, so a decision there
+    // does not advance to the next journey.
     expect(loadReviewDetailParams("?status=pending").status).toBe("pending");
+    expect(loadReviewDetailParams("?status=all").status).toBe("all");
     expect(loadReviewDetailParams("?status=unknown").status).toBeNull();
+    expect(loadReviewDetailParams("?status=").status).toBeNull();
     expect(loadReviewDetailParams("").status).toBeNull();
   });
 
-  it("builds the detail URL in its own key order", () => {
+  it("review detail links keep the queue's tab, page and author filter", () => {
     expect(
       buildReviewDetailQueueLinks({
         publicId: "p-1",
-        lang: "ko-KR",
-        page: 2,
         status: "all",
+        page: 2,
         userId: "u1",
-      }).returnTo,
-    ).toBe("/reviews/p-1?lang=ko-KR&page=2&status=all&userId=u1");
+        lang: "ko-KR",
+      }),
+    ).toEqual({
+      returnTo: "/reviews/p-1?lang=ko-KR&page=2&status=all&userId=u1",
+      backHref: "/reviews?status=all&userId=u1&page=2",
+      notFoundHref: "/reviews?status=all&userId=u1&page=2&error=review_target_not_found",
+    });
+  });
+
+  it("review detail links from outside the queue go back to the pending queue", () => {
+    expect(buildReviewDetailQueueLinks({ publicId: "p-1", status: null, page: 1 })).toEqual({
+      returnTo: "/reviews/p-1",
+      backHref: "/reviews",
+      notFoundHref: "/reviews?error=review_target_not_found",
+    });
+  });
+
+  it("encodes the journey id", () => {
     expect(buildAdminReviewDetailHref("p 1")).toBe("/reviews/p%201");
   });
+
 });
 
 describe("reports params", () => {
@@ -108,6 +142,15 @@ describe("reports params", () => {
     ).toBe("/reports?targetType=USER&targetId=user-1&reporterId=user-2");
     expect(buildAdminReportsHref({ page: 2, status: "PENDING", reason: null })).toBe(
       "/reports?page=2&status=PENDING",
+    );
+    expect(buildAdminReportsHref({ page: 1, reason: "HARASSMENT", targetId: " journey-1 " })).toBe(
+      "/reports?reason=HARASSMENT&targetId=journey-1",
+    );
+  });
+
+  it("the detail link encodes the report id and carries the banner", () => {
+    expect(buildAdminReportDetailHref("rep/1", { mutation: "report_updated" })).toBe(
+      "/reports/rep%2F1?mutation=report_updated",
     );
   });
 

@@ -17,11 +17,6 @@ import {
   buildAdminSessionRefreshHref,
   sanitizeAdminPath,
 } from "@/lib/navigation/paths";
-import {
-  buildAdminReviewQueueHref,
-  buildReviewDetailQueueLinks,
-} from "@/lib/navigation/review-routes";
-import { buildAdminReportsHref } from "@/lib/navigation/report-routes";
 import { ADMIN_NAV_ITEMS } from "@/components/layout/admin-nav";
 
 describe("admin session paths", () => {
@@ -89,29 +84,6 @@ describe("admin session paths", () => {
   });
 });
 
-describe("admin review and report paths", () => {
-  it("buildAdminReviewQueueHref omits defaults", () => {
-    expect(buildAdminReviewQueueHref()).toBe("/reviews");
-    expect(buildAdminReviewQueueHref({})).toBe("/reviews");
-    expect(buildAdminReviewQueueHref({ status: "approved", page: 2 })).toBe(
-      "/reviews?status=approved&page=2",
-    );
-    expect(buildAdminReviewQueueHref({ status: "pending", page: 1 })).toBe("/reviews");
-    expect(buildAdminReviewQueueHref({ page: "3" })).toBe("/reviews?page=3");
-    expect(
-      buildAdminReviewQueueHref({
-        entries: { targetPublicId: "p1", mutation: "review_updated", error: null },
-      }),
-    ).toBe("/reviews?targetPublicId=p1&mutation=review_updated");
-  });
-
-  it("buildAdminReportsHref keeps targetId and reporterId", () => {
-    expect(
-      buildAdminReportsHref({ targetType: "USER", targetId: "user-1", reporterId: "user-2" }),
-    ).toBe("/reports?targetType=USER&targetId=user-1&reporterId=user-2");
-  });
-});
-
 describe("operator surface paths", () => {
   it("exposes the new path constants", () => {
     expect(ADMIN_USERS_PATH).toBe("/users");
@@ -171,36 +143,6 @@ describe("operator surface paths", () => {
     ).toBe(
       "/audit-log?action=USER_BANNED&actorId=a1&subjectUserId=s1&targetType=USER&targetId=t1&page=2",
     );
-  });
-
-  it("the review queue href takes a userId filter", () => {
-    expect(buildAdminReviewQueueHref({ status: "all", userId: "u1" })).toBe(
-      "/reviews?status=all&userId=u1",
-    );
-  });
-
-  it("review detail links keep the queue's tab, page and author filter", () => {
-    expect(
-      buildReviewDetailQueueLinks({
-        publicId: "p-1",
-        status: "all",
-        page: 2,
-        userId: "u1",
-        lang: "ko-KR",
-      }),
-    ).toEqual({
-      returnTo: "/reviews/p-1?lang=ko-KR&page=2&status=all&userId=u1",
-      backHref: "/reviews?status=all&userId=u1&page=2",
-      notFoundHref: "/reviews?status=all&userId=u1&page=2&error=review_target_not_found",
-    });
-  });
-
-  it("review detail links from outside the queue go back to the pending queue", () => {
-    expect(buildReviewDetailQueueLinks({ publicId: "p-1", status: null, page: 1 })).toEqual({
-      returnTo: "/reviews/p-1",
-      backHref: "/reviews",
-      notFoundHref: "/reviews?error=review_target_not_found",
-    });
   });
 
   it("nav order matches the spec", () => {

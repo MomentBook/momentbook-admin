@@ -103,9 +103,9 @@ actions and the shell live). The libraries the rebuild brought in are
    Imports are `@/…` across folders and `./…` inside one; never `../`.
 9. **Tests** stay in `scripts/__tests__/`. Moving code changed only import
    and `vi.mock` paths and call style, never an expected value.
-   `scripts/check-mock-paths.mjs`, the first step of `yarn verify`, fails
-   when a `vi.mock` path no longer resolves (vitest ignores such a mock
-   silently).
+   `admin-architecture.test.ts` fails when a `vi.mock` names a module that
+   does not exist or that the code under test does not import (vitest ignores
+   such a mock silently).
 10. **Removed:** `POST /session`; the public-web leftovers (the i18n config
     beyond what the article editor and dates use, guide marketing copy, the
     SEO metadata helper, `sharp`, `images.remotePatterns` under
@@ -165,5 +165,5 @@ actions and the shell live). The libraries the rebuild brought in are
   from the screen. Two list loaders keep their old keys because tests pin them
   (`users` on the user directory, `actions` on the audit log), where the other
   lists return `ListPage` `items`.
-- Every change runs `yarn verify` (mock paths, typecheck, lint with the
-  boundary rule, tests) and `yarn build`.
+- Every change runs `yarn verify` (typecheck, lint with the boundary rule,
+  tests) and `yarn build`.

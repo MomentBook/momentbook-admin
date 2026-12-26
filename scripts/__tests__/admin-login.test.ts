@@ -1,31 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cookies, form, redirect } from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
   ENV: { API_BASE_URL: "https://api.test", ADMIN_SESSION_SECRET: "test-session-secret" },
 }));
 
-const mocks = vi.hoisted(() => ({
-  cookies: vi.fn(),
-  redirect: vi.fn((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  }),
-}));
-
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/navigation", () => ({ redirect }));
 
 const fetchMock = vi.fn();
-
-function form(fields: Record<string, string>): FormData {
-  const formData = new FormData();
-
-  for (const [name, value] of Object.entries(fields)) {
-    formData.set(name, value);
-  }
-
-  return formData;
-}
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);

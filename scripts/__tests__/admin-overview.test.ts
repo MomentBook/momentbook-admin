@@ -2,18 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createAdminJourneyItem,
   createAdminJourneysPage,
-  isTestBackendApiError,
-  TestBackendApiError,
 } from "../__fixtures__/admin-journeys";
-
-vi.mock("server-only", () => ({}));
 
 const listPublishedJourneys = vi.fn();
 
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: TestBackendApiError,
-  isBackendApiError: isTestBackendApiError,
-}));
 vi.mock("@/lib/api/journeys", () => ({ listPublishedJourneys }));
 
 // Wednesday; the current UTC week starts Monday 2026-10-19, the six-week
