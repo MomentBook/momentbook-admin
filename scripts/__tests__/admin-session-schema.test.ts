@@ -2,15 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { adminSessionSchema, buildAdminSession } from "@/lib/auth/session-schema";
 import { hasAdminRole, readTokenClaims } from "@/lib/auth/token";
-
-function base64url(value: unknown): string {
-  return Buffer.from(JSON.stringify(value)).toString("base64url");
-}
-
-/** An unsigned JWT; the admin decodes claims without verifying them. */
-function jwt(claims: Record<string, unknown>): string {
-  return `${base64url({ alg: "none", typ: "JWT" })}.${base64url(claims)}.sig`;
-}
+import { jwt } from "./helpers/admin-request";
 
 const ACCESS_EXP = Math.floor(Date.parse("2099-01-01T00:00:00.000Z") / 1000);
 const REFRESH_EXP = Math.floor(Date.parse("2099-02-01T00:00:00.000Z") / 1000);

@@ -3,26 +3,20 @@ import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoginState } from "@/features/auth/actions";
+import { cookieJar, cookies, form, jwt, redirect } from "./helpers/admin-request";
 import { readFetchCall } from "./helpers/fetch-call";
 
 // The API decides every step (momentbook-api ADR-0126). These go through the
 // real client, so a refusal is read the way it arrives.
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
   ENV: { API_BASE_URL: "https://api.test", ADMIN_SESSION_SECRET: "test-session-secret" },
 }));
 
-const mocks = vi.hoisted(() => ({
-  cookies: vi.fn(),
-  headers: vi.fn(),
-  redirect: vi.fn((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  }),
-}));
+const headers = vi.fn();
 
-vi.mock("next/headers", () => ({ cookies: mocks.cookies, headers: mocks.headers }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect, notFound: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies, headers }));
+vi.mock("next/navigation", () => ({ redirect, notFound: vi.fn() }));
 
 const COOKIE = "momentbook_admin_session";
 const CHALLENGE = "challenge-token-that-stays-in-memory";
@@ -31,11 +25,6 @@ const RECOVERY_CODES = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-JKLM-NPQ$
 
 const fetchMock = vi.fn();
 let jar: Map<string, string>;
-
-function jwt(claims: Record<string, unknown>): string {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  return `${part({ alg: "none" })}.${part(claims)}.sig`;
-}
 
 function answer(status: number, body: unknown) {
   fetchMock.mockResolvedValueOnce(
@@ -57,12 +46,6 @@ const session = (role = "admin") => ({
   user: { id: "user-1", email: "admin@example.com", name: "Admin" },
 });
 
-function form(fields: Record<string, string>): FormData {
-  const formData = new FormData();
-  for (const [name, value] of Object.entries(fields)) formData.set(name, value);
-  return formData;
-}
-
 async function act(state: LoginState, fields: Record<string, string>): Promise<LoginState> {
   const { loginAdminAction } = await import("@/features/auth/actions");
   return loginAdminAction(state, form(fields));
@@ -78,21 +61,16 @@ const atEnroll: LoginState = {
 };
 
 beforeEach(() => {
-  jar = new Map();
-  mocks.cookies.mockResolvedValue({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    set: (name: string, value: string) => (value ? jar.set(name, value) : jar.delete(name)),
-  });
-  mocks.headers.mockResolvedValue(new Headers());
+  const browser = cookieJar();
+  jar = browser.jar;
+  cookies.mockResolvedValue(browser.store);
+  headers.mockResolvedValue(new Headers());
   vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetAllMocks();
-  mocks.redirect.mockImplementation((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  });
   vi.resetModules();
 });
 
@@ -328,7 +306,7 @@ describe("the sign-in page with a session", () => {
   });
 
   it("stays while it answers a step, which may have recovery codes to show", async () => {
-    mocks.headers.mockResolvedValue(new Headers({ "next-action": "id" }));
+    headers.mockResolvedValue(new Headers({ "next-action": "id" }));
 
     await expect(open({ next: "/reviews" })).resolves.toBeTruthy();
   });

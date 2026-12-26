@@ -1,56 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-
-const requireAdminActionSession = vi.fn();
-const getStoredAdminSession = vi.fn();
-const clearAdminSession = vi.fn();
-const logoutAdmin = vi.fn();
 const updateReviewStatus = vi.fn();
 const requeueJourneyReview = vi.fn();
 const findNextPendingPublicId = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  redirect,
-}));
-
-vi.mock("next/headers", () => ({
-  cookies,
-}));
-
-vi.mock("@/lib/auth/session", () => ({
-  clearAdminSession,
-  requireAdminActionSession,
-  getStoredAdminSession,
-}));
-
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: class BackendApiError extends Error {
-    statusCode: number;
-    errorCode?: string;
-
-    constructor(message: string, statusCode: number, errorCode?: string) {
-      super(message);
-      this.statusCode = statusCode;
-      this.errorCode = errorCode;
-    }
-  },
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
-vi.mock("@/lib/api/auth", () => ({
-  logoutAdmin,
-}));
-
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
 vi.mock("@/lib/api/journeys", () => ({
   requeueJourneyReview,
   updateReviewStatus,
@@ -64,29 +29,12 @@ async function loadActionsModule() {
   return import("@/features/reviews/actions");
 }
 
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-    public readonly errorCode?: string,
-  ) {
-    super(message);
-  }
-}
-
 function decisionForm(fields: Record<string, string>) {
-  const formData = new FormData();
-  formData.set("returnTo", "/reviews/public-123");
-  formData.set("targetPublicId", "public-123");
-  for (const [key, value] of Object.entries(fields)) {
-    formData.set(key, value);
-  }
-  return formData;
+  return form({ returnTo: "/reviews/public-123", targetPublicId: "public-123", ...fields });
 }
 
 function mockDecision(status: "APPROVED" | "REJECTED" | "PENDING") {
-  cookies.mockResolvedValue(new Map());
-  requireAdminActionSession.mockResolvedValue({ accessToken: "admin-access-token" });
+  signedIn({ accessToken: "admin-access-token" });
   updateReviewStatus.mockResolvedValue({ publicId: "public-123", review: { status } });
 }
 
@@ -97,10 +45,7 @@ afterEach(() => {
 
 describe("updatePublishedJourneyReviewAction", () => {
   it("redirects to the success banner query after a successful review update", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({
-      accessToken: "admin-access-token",
-    });
+    signedIn({ accessToken: "admin-access-token" });
     updateReviewStatus.mockResolvedValue({
       publicId: "public-123",
       review: {
@@ -109,10 +54,7 @@ describe("updatePublishedJourneyReviewAction", () => {
     });
 
     const { updatePublishedJourneyReviewAction } = await loadActionsModule();
-    const formData = new FormData();
-    formData.set("returnTo", "/reviews/public-123");
-    formData.set("targetPublicId", "public-123");
-    formData.set("reviewStatus", "APPROVED");
+    const formData = decisionForm({ reviewStatus: "APPROVED" });
 
     await expect(updatePublishedJourneyReviewAction(formData)).rejects.toThrow(
       "REDIRECT:/reviews/public-123?targetPublicId=public-123&mutation=review_updated&reviewStatus=APPROVED",
@@ -235,7 +177,7 @@ describe("updatePublishedJourneyReviewAction queue flow", () => {
 
   it("next lookup failure still reports the committed decision", async () => {
     mockDecision("APPROVED");
-    findNextPendingPublicId.mockRejectedValue(new ApiError("boom", 500));
+    findNextPendingPublicId.mockRejectedValue(new BackendApiError("boom", 500));
     const { updatePublishedJourneyReviewAction } = await loadActionsModule();
 
     await expect(
@@ -248,10 +190,9 @@ describe("updatePublishedJourneyReviewAction queue flow", () => {
   });
 
   it("conflict stays on the journey", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({ accessToken: "admin-access-token" });
+    signedIn({ accessToken: "admin-access-token" });
     updateReviewStatus.mockRejectedValue(
-      new ApiError("Republished", 400, "REVIEW_STATE_CONFLICT"),
+      new BackendApiError("Republished", 400, "REVIEW_STATE_CONFLICT"),
     );
     const { updatePublishedJourneyReviewAction } = await loadActionsModule();
 
@@ -267,9 +208,8 @@ describe("updatePublishedJourneyReviewAction queue flow", () => {
   });
 
   it("session expiry during decision goes to login", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({ accessToken: "admin-access-token" });
-    updateReviewStatus.mockRejectedValue(new ApiError("Expired", 401));
+    signedIn({ accessToken: "admin-access-token" });
+    updateReviewStatus.mockRejectedValue(new BackendApiError("Expired", 401));
     const { updatePublishedJourneyReviewAction } = await loadActionsModule();
 
     await expect(
@@ -283,9 +223,8 @@ describe("updatePublishedJourneyReviewAction queue flow", () => {
 
 describe("requeueJourneyReviewAction", () => {
   it("an upstream failure on requeue maps to review_requeue_failed", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({ accessToken: "admin-access-token" });
-    requeueJourneyReview.mockRejectedValue(new ApiError("Bad gateway", 502));
+    signedIn({ accessToken: "admin-access-token" });
+    requeueJourneyReview.mockRejectedValue(new BackendApiError("Bad gateway", 502));
     const { requeueJourneyReviewAction } = await loadActionsModule();
 
     await expect(requeueJourneyReviewAction(decisionForm({}))).rejects.toThrow(

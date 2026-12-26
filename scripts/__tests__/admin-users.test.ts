@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
-
 const listAdminUsers = vi.fn();
 vi.mock("@/lib/api/users", () => ({ listAdminUsers }));
 

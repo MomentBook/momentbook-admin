@@ -1,25 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cookies, jwt, redirect, skipWaits } from "./helpers/admin-request";
 
 // What a refresh does to the session the browser holds. Signing in again now
 // takes a code, so a cookie goes only when the API said the session is over.
 
-const mocks = vi.hoisted(() => ({
-  cookies: vi.fn(),
-  redirect: vi.fn((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  }),
-}));
-
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/navigation", () => ({ redirect }));
 
 const COOKIE = "momentbook_admin_session";
 const SITE = "https://admin.test";
-
-function jwt(claims: Record<string, unknown>): string {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  return `${part({ alg: "none" })}.${part(claims)}.sig`;
-}
 
 const seconds = (fromNow: number) => Math.floor(Date.now() / 1000) + fromNow;
 
@@ -83,7 +72,7 @@ class Browser {
 
   async send(path: string, headers: Record<string, string> = {}) {
     const store = this.store();
-    mocks.cookies.mockResolvedValue(store);
+    cookies.mockResolvedValue(store);
     const { GET } = await import("@/app/session/refresh/route");
     const response = await GET(new Request(`${SITE}${path}`, { headers }));
     return { store, response, location: response.headers.get("location")?.replace(SITE, "") ?? null };
@@ -134,21 +123,13 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_ADMIN_SITE_URL", SITE);
   vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.test");
   vi.stubGlobal("fetch", fetchMock);
-  waited = [];
-  const realSetTimeout = globalThis.setTimeout;
-  vi.stubGlobal("setTimeout", (run: () => void, ms = 0) => {
-    waited.push(ms);
-    return realSetTimeout(run, 0);
-  });
+  waited = skipWaits();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.resetAllMocks();
-  mocks.redirect.mockImplementation((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  });
   vi.resetModules();
 });
 
@@ -161,7 +142,7 @@ describe("two tabs refreshing one session at once", () => {
     // Both requests leave with the same cookie.
     const winner = await (async () => {
       const store = browser.store();
-      mocks.cookies.mockResolvedValue(store);
+      cookies.mockResolvedValue(store);
       const { GET } = await import("@/app/session/refresh/route");
       const response = await GET(new Request(`${SITE}/session/refresh?next=/comments`));
       return { store, location: response.headers.get("location")?.replace(SITE, "") };
@@ -325,7 +306,7 @@ describe("a page the API answered with a 401", () => {
       error: "session_expired",
       proof: buildSessionEndProof(session!),
     });
-    mocks.cookies.mockResolvedValue(store);
+    cookies.mockResolvedValue(store);
     const { GET } = await import("@/app/session/invalidate/route");
     const response = await GET(new Request(SITE + href, { headers }));
     store.arrive();

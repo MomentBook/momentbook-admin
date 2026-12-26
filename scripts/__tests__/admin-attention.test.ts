@@ -1,19 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createAdminJourneysPage,
-  isTestBackendApiError,
-  TestBackendApiError,
-} from "../__fixtures__/admin-journeys";
-
-vi.mock("server-only", () => ({}));
+import { createAdminJourneysPage } from "../__fixtures__/admin-journeys";
+import { BackendApiError } from "@/lib/api/client";
 
 const listPublishedJourneys = vi.fn();
 const getAdminReportStats = vi.fn();
 
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: TestBackendApiError,
-  isBackendApiError: isTestBackendApiError,
-}));
 vi.mock("@/lib/api/journeys", () => ({ listPublishedJourneys }));
 vi.mock("@/lib/api/reports", () => ({ getAdminReportStats }));
 
@@ -97,7 +88,7 @@ describe("loadAttentionCounts", () => {
 
   it("report stats failure degrades to null", async () => {
     mockJourneyTotals();
-    getAdminReportStats.mockRejectedValue(new TestBackendApiError("x", 500));
+    getAdminReportStats.mockRejectedValue(new BackendApiError("x", 500));
     const { loadAttentionCounts } = await loadModule();
 
     const counts = await loadAttentionCounts("t");
@@ -114,14 +105,14 @@ describe("loadAttentionCounts", () => {
 
   it("report stats 401 propagates", async () => {
     mockJourneyTotals();
-    getAdminReportStats.mockRejectedValue(new TestBackendApiError("expired", 401));
+    getAdminReportStats.mockRejectedValue(new BackendApiError("expired", 401));
     const { loadAttentionCounts } = await loadModule();
 
     await expect(loadAttentionCounts("t")).rejects.toMatchObject({ statusCode: 401 });
   });
 
   it("journey count errors propagate", async () => {
-    listPublishedJourneys.mockRejectedValue(new TestBackendApiError("boom", 500));
+    listPublishedJourneys.mockRejectedValue(new BackendApiError("boom", 500));
     getAdminReportStats.mockResolvedValue(reportStats);
     const { loadAttentionCounts } = await loadModule();
 

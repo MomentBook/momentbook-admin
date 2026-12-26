@@ -1,74 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
 const resyncAdminUserSubscriptions = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  redirect,
-}));
-
-vi.mock("next/headers", () => ({
-  cookies,
-}));
-
-vi.mock("@/lib/auth/session", () => ({
-  clearAdminSession,
-  requireAdminActionSession,
-}));
-
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
 vi.mock("@/lib/api/subscriptions", () => ({
   resyncAdminUserSubscriptions,
 }));
 
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-  }
-}
+const USER_PAGE = {
+  returnTo: "/users/0192f3a4-5b6c-7d8e-9f01-000000000001",
+  userId: "0192f3a4-5b6c-7d8e-9f01-000000000001",
+};
 
-function form(fields: Record<string, string> = {}) {
-  const formData = new FormData();
-  formData.set("returnTo", "/users/0192f3a4-5b6c-7d8e-9f01-000000000001");
-  formData.set("userId", "0192f3a4-5b6c-7d8e-9f01-000000000001");
-
-  for (const [key, value] of Object.entries(fields)) {
-    formData.set(key, value);
-  }
-
-  return formData;
-}
-
-async function run(formData: FormData): Promise<string> {
-  const { resyncAdminUserSubscriptionsAction } = await import(
-    "@/features/users/actions"
-  );
-
-  try {
-    await resyncAdminUserSubscriptionsAction(formData);
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
+async function run(fields: Record<string, string> = {}): Promise<string> {
+  const { resyncAdminUserSubscriptionsAction } = await import("@/features/users/actions");
+  return landing(resyncAdminUserSubscriptionsAction(form({ ...USER_PAGE, ...fields })));
 }
 
 describe("resyncAdminUserSubscriptionsAction", () => {
@@ -76,16 +34,11 @@ describe("resyncAdminUserSubscriptionsAction", () => {
     vi.clearAllMocks();
   });
 
-  function signedIn() {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-  }
-
   it("asks the server to read the account's subscriptions back from their stores", async () => {
     signedIn();
     resyncAdminUserSubscriptions.mockResolvedValue({ subscriptions: [], notifications: [] });
 
-    const result = await run(form());
+    const result = await run();
 
     expect(resyncAdminUserSubscriptions).toHaveBeenCalledWith({
       accessToken: "token",
@@ -98,7 +51,7 @@ describe("resyncAdminUserSubscriptionsAction", () => {
     signedIn();
 
     for (const userId of ["..", "u-1", "0192f3a4-5b6c-7d8e-9f01-000000000001/../x"]) {
-      const result = await run(form({ userId }));
+      const result = await run({ userId });
 
       expect(result).toContain("error=missing_user_id");
     }
@@ -108,7 +61,7 @@ describe("resyncAdminUserSubscriptionsAction", () => {
   it("sends nothing without a user id", async () => {
     signedIn();
 
-    const result = await run(form({ userId: " " }));
+    const result = await run({ userId: " " });
 
     expect(resyncAdminUserSubscriptions).not.toHaveBeenCalled();
     expect(result).toBe("REDIRECT:/users/0192f3a4-5b6c-7d8e-9f01-000000000001?error=missing_user_id");
@@ -116,9 +69,9 @@ describe("resyncAdminUserSubscriptionsAction", () => {
 
   it("an expired admin session signs out and returns to the page after login", async () => {
     signedIn();
-    resyncAdminUserSubscriptions.mockRejectedValue(new ApiError("Unauthorized", 401));
+    resyncAdminUserSubscriptions.mockRejectedValue(new BackendApiError("Unauthorized", 401));
 
-    const result = await run(form());
+    const result = await run();
 
     expect(clearAdminSession).toHaveBeenCalledTimes(1);
     expect(result).toContain("REDIRECT:/login");
@@ -127,9 +80,9 @@ describe("resyncAdminUserSubscriptionsAction", () => {
 
   it("an unknown account goes back to the list", async () => {
     signedIn();
-    resyncAdminUserSubscriptions.mockRejectedValue(new ApiError("User not found", 404));
+    resyncAdminUserSubscriptions.mockRejectedValue(new BackendApiError("User not found", 404));
 
-    const result = await run(form());
+    const result = await run();
 
     expect(result).toBe("REDIRECT:/users?error=user_not_found");
   });
@@ -137,10 +90,10 @@ describe("resyncAdminUserSubscriptionsAction", () => {
   it("a store that could not be asked is a banner with the server's reason, not a logout", async () => {
     signedIn();
     resyncAdminUserSubscriptions.mockRejectedValue(
-      new ApiError("The store could not be reached.", 503),
+      new BackendApiError("The store could not be reached.", 503),
     );
 
-    const result = await run(form());
+    const result = await run();
 
     expect(clearAdminSession).not.toHaveBeenCalled();
     expect(result).toBe(
@@ -152,7 +105,7 @@ describe("resyncAdminUserSubscriptionsAction", () => {
     signedIn();
     resyncAdminUserSubscriptions.mockRejectedValue(new Error("boom"));
 
-    const result = await run(form());
+    const result = await run();
 
     expect(result).toBe("REDIRECT:/users/0192f3a4-5b6c-7d8e-9f01-000000000001?error=subscriptions_check_failed");
   });

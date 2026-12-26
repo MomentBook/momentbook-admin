@@ -68,25 +68,3 @@ export function createAdminJourneysPage(options: {
     hasMore: options.hasMore ?? page < pages,
   };
 }
-
-export class TestBackendApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-    public readonly errorCode?: string,
-  ) {
-    super(message);
-    this.name = "BackendApiError";
-  }
-}
-
-export function isTestBackendApiError(
-  error: unknown,
-): error is { message: string; statusCode: number } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string"
-  );
-}

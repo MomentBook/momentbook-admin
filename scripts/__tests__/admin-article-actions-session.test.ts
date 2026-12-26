@@ -1,29 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
 // What the article actions do when the API turns the admin away, and with a
 // form that fails its checks. The other actions' expectations hold here too.
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
 const createAdminArticle = vi.fn();
 const updateAdminArticle = vi.fn();
 const deleteAdminArticle = vi.fn();
 const loadAdminEditorialArticle = vi.fn();
-
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-  ) {
-    super(message);
-  }
-}
 
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("next/navigation", () => ({ redirect }));
@@ -32,25 +25,15 @@ vi.mock("@/lib/api/articles", () => ({ createAdminArticle, deleteAdminArticle, u
 vi.mock("@/features/articles/loader", () => ({ loadAdminEditorialArticle }));
 
 function createForm(fields: Record<string, string> = {}) {
-  const formData = new FormData();
-  formData.set("nextPath", "/articles/new");
-  formData.set("returnTo", "/articles?lang=en");
-  formData.set("language", "en");
-  formData.set("category", "travel-guide");
-  formData.set("title", "Fresh guide");
-  formData.set("body", "# Fresh guide");
-  for (const [key, value] of Object.entries(fields)) formData.set(key, value);
-  return formData;
-}
-
-async function run(action: (formData: FormData) => Promise<never>, formData: FormData) {
-  try {
-    await action(formData);
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
+  return form({
+    nextPath: "/articles/new",
+    returnTo: "/articles?lang=en",
+    language: "en",
+    category: "travel-guide",
+    title: "Fresh guide",
+    body: "# Fresh guide",
+    ...fields,
+  });
 }
 
 afterEach(() => {
@@ -59,17 +42,12 @@ afterEach(() => {
 });
 
 describe("article actions", () => {
-  function signedIn() {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-  }
-
   it("clears the session and goes to login on 401", async () => {
     signedIn();
-    createAdminArticle.mockRejectedValue(new ApiError("Unauthorized", 401));
+    createAdminArticle.mockRejectedValue(new BackendApiError("Unauthorized", 401));
     const { createEditorialArticleAction } = await import("@/features/articles/actions");
 
-    expect(await run(createEditorialArticleAction, createForm())).toBe(
+    expect(await landing(createEditorialArticleAction(createForm()))).toBe(
       "REDIRECT:/login?next=%2Farticles%2Fnew&error=session_expired",
     );
     expect(clearAdminSession).toHaveBeenCalled();
@@ -77,14 +55,12 @@ describe("article actions", () => {
 
   it("signs out on 403", async () => {
     signedIn();
-    deleteAdminArticle.mockRejectedValue(new ApiError("Forbidden", 403));
+    deleteAdminArticle.mockRejectedValue(new BackendApiError("Forbidden", 403));
     loadAdminEditorialArticle.mockResolvedValue(null);
     const { deleteEditorialArticleAction } = await import("@/features/articles/actions");
-    const formData = new FormData();
-    formData.set("articleId", "a-1");
-    formData.set("nextPath", "/articles/a-1");
+    const formData = form({ articleId: "a-1", nextPath: "/articles/a-1" });
 
-    expect(await run(deleteEditorialArticleAction, formData)).toBe(
+    expect(await landing(deleteEditorialArticleAction(formData))).toBe(
       "REDIRECT:/login?next=%2Farticles%2Fa-1&error=admin_access_denied",
     );
     expect(clearAdminSession).toHaveBeenCalled();
@@ -95,7 +71,7 @@ describe("article actions", () => {
     const { createEditorialArticleAction } = await import("@/features/articles/actions");
 
     expect(
-      await run(createEditorialArticleAction, createForm({ body: "![](https://images.example.com/a.jpg)" })),
+      await landing(createEditorialArticleAction(createForm({ body: "![](https://images.example.com/a.jpg)" }))),
     ).toBe(
       "REDIRECT:/articles/new?error=article_validation&message=Markdown+image+alt+text+must+not+be+empty.",
     );
@@ -105,10 +81,10 @@ describe("article actions", () => {
 
   it("shows the API's reason for a 409 as a validation banner", async () => {
     signedIn();
-    createAdminArticle.mockRejectedValue(new ApiError("Slug   already\nused", 409));
+    createAdminArticle.mockRejectedValue(new BackendApiError("Slug   already\nused", 409));
     const { createEditorialArticleAction } = await import("@/features/articles/actions");
 
-    expect(await run(createEditorialArticleAction, createForm())).toBe(
+    expect(await landing(createEditorialArticleAction(createForm()))).toBe(
       "REDIRECT:/articles/new?error=article_validation&message=Slug+already+used",
     );
   });
@@ -119,7 +95,7 @@ describe("article actions", () => {
     const { updateEditorialArticleAction } = await import("@/features/articles/actions");
 
     expect(
-      await run(updateEditorialArticleAction, createForm({ articleId: "a-1", nextPath: "/articles/a-1" })),
+      await landing(updateEditorialArticleAction(createForm({ articleId: "a-1", nextPath: "/articles/a-1" }))),
     ).toBe("REDIRECT:/articles?error=article_not_found");
     expect(updateAdminArticle).not.toHaveBeenCalled();
   });
@@ -129,12 +105,13 @@ describe("article actions", () => {
     loadAdminEditorialArticle.mockResolvedValue({ slug: "old-guide" });
     deleteAdminArticle.mockResolvedValue(undefined);
     const { deleteEditorialArticleAction } = await import("@/features/articles/actions");
-    const formData = new FormData();
-    formData.set("articleId", "a-1");
-    formData.set("nextPath", "/articles/a-1");
-    formData.set("returnTo", "/articles?lang=en&error=old");
+    const formData = form({
+      articleId: "a-1",
+      nextPath: "/articles/a-1",
+      returnTo: "/articles?lang=en&error=old",
+    });
 
-    expect(await run(deleteEditorialArticleAction, formData)).toBe(
+    expect(await landing(deleteEditorialArticleAction(formData))).toBe(
       "REDIRECT:/articles?lang=en&mutation=article_deleted&articleSlug=old-guide",
     );
   });

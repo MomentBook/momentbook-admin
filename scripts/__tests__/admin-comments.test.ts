@@ -1,36 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackendApiError } from "@/lib/api/client";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  landing,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-const requireAdminActionSession = vi.fn();
-const clearAdminSession = vi.fn();
 const updateAdminCommentStatus = vi.fn();
 const listAdminComments = vi.fn();
 
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
-vi.mock("@/lib/api/client", () => ({
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
 vi.mock("@/lib/api/comments", () => ({ updateAdminCommentStatus, listAdminComments }));
-
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-  }
-}
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -102,31 +88,15 @@ describe("loadAdminCommentsWorkspaceData", () => {
 });
 
 function deleteForm(fields: Record<string, string> = {}) {
-  const formData = new FormData();
-  formData.set("returnTo", "/comments?userId=" + UUID);
-  formData.set("commentId", "c-1");
-  for (const [key, value] of Object.entries(fields)) formData.set(key, value);
-  return formData;
+  return form({ returnTo: `/comments?userId=${UUID}`, commentId: "c-1", ...fields });
 }
 
 async function runDelete(formData: FormData): Promise<string> {
   const { deleteAdminCommentAction } = await import("@/features/comments/actions");
-
-  try {
-    await deleteAdminCommentAction(formData);
-  } catch (error) {
-    return (error as Error).message;
-  }
-
-  throw new Error("expected a redirect");
+  return landing(deleteAdminCommentAction(formData));
 }
 
 describe("deleteAdminCommentAction", () => {
-  function signedIn() {
-    cookies.mockResolvedValue({});
-    requireAdminActionSession.mockResolvedValue({ accessToken: "token" });
-  }
-
   it("success deletes with the trimmed reason and reports comment_deleted", async () => {
     signedIn();
     updateAdminCommentStatus.mockResolvedValue({
@@ -160,7 +130,7 @@ describe("deleteAdminCommentAction", () => {
 
   it("404 returns to the list with comment_not_found", async () => {
     signedIn();
-    updateAdminCommentStatus.mockRejectedValue(new ApiError("Not found", 404));
+    updateAdminCommentStatus.mockRejectedValue(new BackendApiError("Not found", 404));
 
     expect(await runDelete(deleteForm({ returnTo: "/comments" }))).toBe(
       "REDIRECT:/comments?error=comment_not_found",
@@ -169,7 +139,7 @@ describe("deleteAdminCommentAction", () => {
 
   it("401 clears the session and goes to login", async () => {
     signedIn();
-    updateAdminCommentStatus.mockRejectedValue(new ApiError("Unauthorized", 401));
+    updateAdminCommentStatus.mockRejectedValue(new BackendApiError("Unauthorized", 401));
 
     const result = await runDelete(deleteForm({ returnTo: "/comments" }));
 
@@ -179,7 +149,7 @@ describe("deleteAdminCommentAction", () => {
 
   it("403 clears the session and goes to login with admin_access_denied", async () => {
     signedIn();
-    updateAdminCommentStatus.mockRejectedValue(new ApiError("Forbidden", 403));
+    updateAdminCommentStatus.mockRejectedValue(new BackendApiError("Forbidden", 403));
 
     const result = await runDelete(deleteForm({ returnTo: "/comments" }));
 
@@ -189,7 +159,7 @@ describe("deleteAdminCommentAction", () => {
 
   it("another API error is a banner with its message", async () => {
     signedIn();
-    updateAdminCommentStatus.mockRejectedValue(new ApiError("Boom", 500));
+    updateAdminCommentStatus.mockRejectedValue(new BackendApiError("Boom", 500));
 
     expect(await runDelete(deleteForm({ returnTo: "/comments" }))).toBe(
       "REDIRECT:/comments?error=comment_update_failed&message=Boom",

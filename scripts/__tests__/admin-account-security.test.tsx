@@ -2,23 +2,16 @@ import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountSecurityState } from "@/features/account-security/actions";
+import { cookieJar, cookies, form, jwt, redirect } from "./helpers/admin-request";
 import { readFetchCall } from "./helpers/fetch-call";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
   ENV: { API_BASE_URL: "https://api.test", ADMIN_SESSION_SECRET: "test-session-secret" },
 }));
 
-const mocks = vi.hoisted(() => ({
-  cookies: vi.fn(),
-  redirect: vi.fn((href: string) => {
-    throw new Error(`REDIRECT:${href}`);
-  }),
-}));
-
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
+vi.mock("next/headers", () => ({ cookies }));
 vi.mock("next/navigation", () => ({
-  redirect: mocks.redirect,
+  redirect,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
@@ -32,11 +25,6 @@ const START = {
 
 const fetchMock = vi.fn();
 let jar: Map<string, string>;
-
-function jwt(claims: Record<string, unknown>): string {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  return `${part({ alg: "none" })}.${part(claims)}.sig`;
-}
 
 const inAnHour = () => Math.floor(Date.now() / 1000) + 3_600;
 const tokens = (n: number) => ({
@@ -63,24 +51,19 @@ async function act(
   state: AccountSecurityState = { refusal: null },
 ): Promise<AccountSecurityState> {
   const { changeAccountSecurityAction } = await import("@/features/account-security/actions");
-  const formData = new FormData();
-  for (const [name, value] of Object.entries(fields)) formData.set(name, value);
-  return changeAccountSecurityAction(state, formData);
+  return changeAccountSecurityAction(state, form(fields));
 }
 
 beforeEach(async () => {
-  jar = new Map();
-  const store = {
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    set: (name: string, value: string) => (value ? jar.set(name, value) : jar.delete(name)),
-  };
-  mocks.cookies.mockResolvedValue(store);
+  const browser = cookieJar();
+  jar = browser.jar;
+  cookies.mockResolvedValue(browser.store);
   vi.stubGlobal("fetch", fetchMock);
 
   const { createAdminSession } = await import("@/lib/auth/session");
   const { buildAdminSession } = await import("@/lib/auth/session-schema");
   await createAdminSession(
-    store as never,
+    browser.store as never,
     buildAdminSession(tokens(1), { userId: "user-1", email: "admin@example.com", name: null }),
   );
 });
@@ -88,7 +71,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockReset();
-  mocks.redirect.mockClear();
+  redirect.mockClear();
   vi.resetModules();
 });
 

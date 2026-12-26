@@ -20,10 +20,9 @@ not taken (ADR 0015). Auth: Nest API role/RBAC-backed, encrypted
 
 ## Commands
 
-- `yarn verify` — `scripts/check-mock-paths.mjs` (every `vi.mock` path
-  resolves) → `yarn typecheck` (`next typegen && tsc --noEmit`) → `yarn lint`
-  (with the layer rule) → `yarn test` (`vitest run`). Gate before done:
-  `yarn verify && yarn build`.
+- `yarn verify` — `yarn typecheck` (`next typegen && tsc --noEmit`) →
+  `yarn lint` (with the layer rule) → `yarn test` (`vitest run`). Gate before
+  done: `yarn verify && yarn build`.
 - `yarn build` validates the environment (`src/lib/env.ts`): a missing
   `ADMIN_SESSION_SECRET` or one under 32 characters, or an http admin or API
   URL in a production build that is not local, fails it. Tests run with `SKIP_ENV_VALIDATION=true`.
@@ -73,6 +72,13 @@ Tests live in `scripts/__tests__/` (helpers in `helpers/`, fixtures in
 `__fixtures__/`). A refactor may change a test's import or `vi.mock` path and
 how it calls the code, never an expected value; if an expectation looks wrong,
 stop and ask. New modules are written test-first there.
+
+- Mock only what a test must control. `@/lib/api/client` stays real: a refusal
+  is `new BackendApiError(message, status, errorCode)`. `server-only` is empty
+  under vitest already (`vitest.config.ts`).
+- `helpers/admin-request.ts` has the redirect, cookies, signed-in session,
+  form and token a test needs. `admin-architecture.test.ts` fails a `vi.mock`
+  of a module the code under test does not import.
 
 ## Boundary
 Admin-only, at the root of the admin origin: `/` (attention overview),

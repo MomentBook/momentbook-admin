@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  isTestBackendApiError,
-  TestBackendApiError,
-} from "../__fixtures__/admin-journeys";
-
-vi.mock("server-only", () => ({}));
+import { BackendApiError } from "@/lib/api/client";
 
 const getAdminUser = vi.fn();
 const listAdminUserAuthEvents = vi.fn();
@@ -13,10 +8,6 @@ const listAdminAuditLog = vi.fn();
 const listPublishedJourneys = vi.fn();
 const listAdminReports = vi.fn();
 
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: TestBackendApiError,
-  isBackendApiError: isTestBackendApiError,
-}));
 vi.mock("@/lib/api/users", () => ({ getAdminUser, listAdminUserAuthEvents }));
 vi.mock("@/lib/api/comments", () => ({ listAdminComments }));
 vi.mock("@/lib/api/audit", () => ({ listAdminAuditLog }));
@@ -111,7 +102,7 @@ describe("loadAdminUserDetailWorkspaceData", () => {
 
   it("a failing secondary section becomes null and leaves the others intact", async () => {
     mockAllOk();
-    listAdminComments.mockRejectedValue(new TestBackendApiError("boom", 500));
+    listAdminComments.mockRejectedValue(new BackendApiError("boom", 500));
     const { loadAdminUserDetailWorkspaceData } = await loadModule();
 
     const result = await loadAdminUserDetailWorkspaceData("t", "u-1");
@@ -129,7 +120,7 @@ describe("loadAdminUserDetailWorkspaceData", () => {
 
   it("an expired session in a secondary section still rejects", async () => {
     mockAllOk();
-    listAdminAuditLog.mockRejectedValue(new TestBackendApiError("expired", 401));
+    listAdminAuditLog.mockRejectedValue(new BackendApiError("expired", 401));
     const { loadAdminUserDetailWorkspaceData } = await loadModule();
 
     await expect(loadAdminUserDetailWorkspaceData("t", "u-1")).rejects.toMatchObject({
@@ -139,7 +130,7 @@ describe("loadAdminUserDetailWorkspaceData", () => {
 
   it("a denied session in a secondary section still rejects", async () => {
     mockAllOk();
-    listAdminUserAuthEvents.mockRejectedValue(new TestBackendApiError("denied", 403));
+    listAdminUserAuthEvents.mockRejectedValue(new BackendApiError("denied", 403));
     const { loadAdminUserDetailWorkspaceData } = await loadModule();
 
     await expect(loadAdminUserDetailWorkspaceData("t", "u-1")).rejects.toMatchObject({
@@ -149,7 +140,7 @@ describe("loadAdminUserDetailWorkspaceData", () => {
 
   it("a missing user rejects with the 404", async () => {
     mockAllOk();
-    getAdminUser.mockRejectedValue(new TestBackendApiError("User not found", 404));
+    getAdminUser.mockRejectedValue(new BackendApiError("User not found", 404));
     const { loadAdminUserDetailWorkspaceData } = await loadModule();
 
     await expect(loadAdminUserDetailWorkspaceData("t", "u-1")).rejects.toMatchObject({

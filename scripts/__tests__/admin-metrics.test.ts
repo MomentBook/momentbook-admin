@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
-
 const getAdminMetrics = vi.fn();
 const getAdminNotificationMetrics = vi.fn();
 vi.mock("@/lib/api/metrics", () => ({ getAdminMetrics, getAdminNotificationMetrics }));

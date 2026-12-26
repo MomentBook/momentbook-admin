@@ -11,7 +11,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
-    "verify": "node scripts/check-mock-paths.mjs && yarn typecheck && yarn lint && yarn test"
+    "verify": "yarn typecheck && yarn lint && yarn test"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.3",

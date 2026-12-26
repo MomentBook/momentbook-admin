@@ -1,13 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("server-only", () => ({}));
-vi.mock("@/lib/api/client", async () => {
-  const fixtures = await import("../__fixtures__/admin-journeys");
-  return {
-    BackendApiError: fixtures.TestBackendApiError,
-    isBackendApiError: fixtures.isTestBackendApiError,
-  };
-});
+import { BackendApiError } from "@/lib/api/client";
 
 const listAdminReports = vi.fn();
 
@@ -69,8 +61,7 @@ describe("loadReportHistory", () => {
 
 describe("loadReportHistoryOrNull", () => {
   it("returns null when the reports endpoint fails", async () => {
-    const { TestBackendApiError } = await import("../__fixtures__/admin-journeys");
-    listAdminReports.mockRejectedValue(new TestBackendApiError("boom", 500));
+    listAdminReports.mockRejectedValue(new BackendApiError("boom", 500));
     const { loadReportHistoryOrNull } = await import("@/entities/report/history");
 
     await expect(
@@ -79,8 +70,7 @@ describe("loadReportHistoryOrNull", () => {
   });
 
   it("still propagates an expired session", async () => {
-    const { TestBackendApiError } = await import("../__fixtures__/admin-journeys");
-    listAdminReports.mockRejectedValue(new TestBackendApiError("expired", 401));
+    listAdminReports.mockRejectedValue(new BackendApiError("expired", 401));
     const { loadReportHistoryOrNull } = await import("@/entities/report/history");
 
     await expect(

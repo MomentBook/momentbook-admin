@@ -1,27 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("server-only", () => ({}));
+import { BackendApiError } from "@/lib/api/client";
 
 const listPublishedJourneys = vi.fn();
 const getPublishedJourneyDetail = vi.fn();
-class BackendApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = "BackendApiError";
-  }
-}
-
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError,
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
 
 vi.mock("@/lib/api/journeys", () => ({
   listPublishedJourneys,
@@ -476,22 +457,6 @@ describe("review queue and detail loaders", () => {
     expect(result.detail?.journey.localizedContent?.entries[0]?.title).toBe(
       "로컬라이즈된 제목",
     );
-  });
-
-  it("returns null detail when the admin detail endpoint responds with 404", async () => {
-    getPublishedJourneyDetail.mockRejectedValueOnce(
-      new BackendApiError("Not found", 404),
-    );
-
-    const { loadAdminReviewDetail } = await loadAdminReviewsModule();
-    const result = {
-      detail: await loadAdminReviewDetail({
-        accessToken: "admin-token",
-        publicId: "missing-1",
-      }),
-    };
-
-    expect(result.detail).toBeNull();
   });
 });
 

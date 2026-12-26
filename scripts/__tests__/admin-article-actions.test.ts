@@ -1,52 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  clearAdminSession,
+  cookies,
+  form,
+  redirect,
+  requireAdminActionSession,
+  signedIn,
+} from "./helpers/admin-request";
 
-vi.mock("server-only", () => ({}));
-
-const redirect = vi.fn((href: string) => {
-  throw new Error(`REDIRECT:${href}`);
-});
-const cookies = vi.fn();
-const requireAdminActionSession = vi.fn();
 const createAdminArticle = vi.fn();
 const updateAdminArticle = vi.fn();
 const deleteAdminArticle = vi.fn();
 const loadAdminEditorialArticle = vi.fn();
 
-vi.mock("next/headers", () => ({
-  cookies,
-}));
-
-vi.mock("next/navigation", () => ({
-  redirect,
-}));
-
-vi.mock("next/dist/client/components/redirect-error", () => ({
-  isRedirectError: (error: unknown) =>
-    error instanceof Error && error.message.startsWith("REDIRECT:"),
-}));
-
-vi.mock("@/lib/auth/session", () => ({
-  requireAdminActionSession,
-}));
-
-vi.mock("@/lib/api/client", () => ({
-  BackendApiError: class BackendApiError extends Error {
-    statusCode: number;
-    errorCode?: string;
-
-    constructor(message: string, statusCode: number, errorCode?: string) {
-      super(message);
-      this.statusCode = statusCode;
-      this.errorCode = errorCode;
-    }
-  },
-  isBackendApiError: (error: unknown) =>
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { statusCode?: unknown }).statusCode === "number" &&
-    typeof (error as { message?: unknown }).message === "string",
-}));
-
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("@/lib/auth/session", () => ({ clearAdminSession, requireAdminActionSession }));
 vi.mock("@/lib/api/articles", () => ({
   createAdminArticle,
   deleteAdminArticle,
@@ -68,10 +37,7 @@ afterEach(() => {
 
 describe("createEditorialArticleAction", () => {
   it("redirects to the success banner after creating an article", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({
-      accessToken: "admin-access-token",
-    });
+    signedIn({ accessToken: "admin-access-token" });
     createAdminArticle.mockResolvedValue({
       articleId: "article-123",
       slug: "fresh-guide",
@@ -95,11 +61,12 @@ describe("createEditorialArticleAction", () => {
     });
 
     const { createEditorialArticleAction } = await loadArticleActionsModule();
-    const formData = new FormData();
-    formData.set("language", "en");
-    formData.set("category", "travel-guide");
-    formData.set("title", "Fresh guide");
-    formData.set("body", "# Fresh guide");
+    const formData = form({
+      language: "en",
+      category: "travel-guide",
+      title: "Fresh guide",
+      body: "# Fresh guide",
+    });
 
     await expect(createEditorialArticleAction(formData)).rejects.toThrow(
       "REDIRECT:/articles/article-123?mutation=article_created&articleSlug=fresh-guide",
@@ -109,10 +76,7 @@ describe("createEditorialArticleAction", () => {
 
 describe("updateEditorialArticleAction", () => {
   it("sends only mutable article fields to the update API", async () => {
-    cookies.mockResolvedValue(new Map());
-    requireAdminActionSession.mockResolvedValue({
-      accessToken: "admin-access-token",
-    });
+    signedIn({ accessToken: "admin-access-token" });
     const article = {
       id: "article-123",
       translationGroupId: "group-1",
@@ -137,14 +101,15 @@ describe("updateEditorialArticleAction", () => {
     });
 
     const { updateEditorialArticleAction } = await loadArticleActionsModule();
-    const formData = new FormData();
-    formData.set("articleId", "article-123");
-    formData.set("language", "ko");
-    formData.set("slug", "tampered-slug");
-    formData.set("translationGroupId", "tampered-group");
-    formData.set("category", "wellbeing-guide");
-    formData.set("title", "Fresh guide updated");
-    formData.set("body", "# Fresh guide updated");
+    const formData = form({
+      articleId: "article-123",
+      language: "ko",
+      slug: "tampered-slug",
+      translationGroupId: "tampered-group",
+      category: "wellbeing-guide",
+      title: "Fresh guide updated",
+      body: "# Fresh guide updated",
+    });
 
     await expect(updateEditorialArticleAction(formData)).rejects.toThrow(
       "REDIRECT:/articles/article-123?mutation=article_updated&articleSlug=fresh-guide",
